@@ -4,3 +4,6 @@ __pycache__/
 .tonefer/
 build/
 dist/
+
+# Website build output (scripts/build-site.sh)
+_site/
