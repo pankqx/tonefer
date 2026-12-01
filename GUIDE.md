@@ -16,11 +16,12 @@ This guide takes you from download to everyday one-click use. No Git or programm
 6. [Connection options, auto hotspot & speed](#6-connection-options)
 7. [Android app](#7-android-app)
 8. [Gallery: photos, videos and files](#8-gallery-your-photos-videos-and-files)
-9. [Updating](#9-updating)
-10. [Windows](#10-windows)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Uninstall](#12-uninstall)
-13. [Privacy and security](#13-privacy-and-security)
+9. [Phone backup: the whole phone over USB](#9-phone-backup-every-photo-and-video-onto-the-laptop)
+10. [Updating](#10-updating)
+11. [Windows](#11-windows)
+12. [Troubleshooting](#12-troubleshooting)
+13. [Uninstall](#13-uninstall)
+14. [Privacy and security](#14-privacy-and-security)
 
 ---
 
@@ -253,6 +254,7 @@ The **Gallery** tab in the laptop app (Ubuntu and Windows) shows every photo, vi
 
 - **View:** click a photo or video. Arrow keys or the scroll wheel go to the next one. Videos start playing at once; Space pauses.
 - **Delete:** press Delete in the viewer, or press **Select**, pick several (Shift-click selects a range) and **Move to Trash**. Files go to the system Trash or Recycle Bin, so they can be restored.
+- **Edit:** open a photo and press **Edit** (or <kbd>E</kbd>). Crop by dragging on the photo (Free, Original, 1:1, 4:3, 3:4, 16:9, 9:16), turn left or right, mirror or flip, and change light, contrast and colour. **Save as copy** keeps the original and writes `name (edited).jpg` next to it. **Replace original** puts the original in the Trash first, so it can always be restored. Edits are applied to the full-size photo and keep its date and camera details. Works for JPG, PNG, WebP and BMP.
 - **Send:** **Send to phone** offers the file to your phone without copying it.
 - **Files** lists documents, archives and music; clicking one opens it in its normal app.
 
@@ -264,7 +266,35 @@ On Android, open the menu → **Gallery** for the same timeline of the phone's p
 
 ---
 
-## 9. Updating
+## 9. Phone backup: every photo and video onto the laptop
+
+The **Phone backup** tab copies everything off an Android phone over a USB cable in one go: Camera, Screenshots, WhatsApp (sent and received), Telegram, Instagram, Snapchat, Downloads, screen recordings, any other app folder and the memory card. You don't have to hunt through folders.
+
+**Once, on the laptop (Ubuntu):** `sudo apt install adb`. On Windows, download *Android SDK Platform-Tools* from developer.android.com and unzip it to `C:\platform-tools`.
+
+**Once, on the phone:**
+
+1. **Settings → About phone** → tap **Build number** seven times.
+2. **Settings → System → Developer options** → turn on **USB debugging**.
+3. Connect the cable, unlock the phone and tap **Allow** (tick *Always allow from this computer*).
+
+**Then:**
+
+1. **Scan the phone.** You get a table of how many photos and videos are in each place, their size, and how many are already on the laptop.
+2. Choose:
+   - **Copy to laptop.** The phone isn't changed. Run it again later and only new photos are copied.
+   - **Move to laptop (cut).** Each file is copied, then checked (same size and same MD5 checksum), and only then deleted from the phone. Anything that fails the check stays on the phone.
+3. Watch the progress bar, speed and time left. **Stop** is safe: the next run carries on where it stopped.
+
+Photos are saved in `~/Tonefer/Phone backup/<year>/<year>-<month>/` and appear in the Gallery straight away. **Change folder** puts them anywhere, such as an external drive (Tonefer checks there's enough space first). Two different photos with the same name are both kept (`name (2).jpg`). A list of every file, where it came from and where it went is kept in `Phone backup/.backup/manifest.csv`.
+
+Hidden folders, such as WhatsApp's `.Statuses`, are skipped unless you tick *Include hidden folders*. App caches (`Android/data`) and the phone's own recycle bin are always skipped.
+
+**Speed:** about 30–40 MB/s over USB, so roughly an hour for 100 GB. No cable? Android 11+ can use *Wireless debugging* (pair and connect in the same tab), but it's much slower.
+
+---
+
+## 10. Updating
 
 **Laptop app.** Tonefer looks for a new version when it starts and every few hours (this needs internet). When it finds one, it downloads and installs it by itself as soon as nothing is being transferred, then restarts on the new version. No password is needed: updates go into your home folder (`~/.local/share/tonefer`), and the installed app hands over to the newest copy when it starts. **Tools → Check for updates** does the same on demand. To stop automatic installs, untick **Install updates automatically**. Your pairing, history and files are never touched.
 
@@ -274,7 +304,7 @@ On Android, open the menu → **Gallery** for the same timeline of the phone's p
 
 ---
 
-## 10. Windows
+## 11. Windows
 
 Install **ToneferSetup.exe** (section 2). Then:
 
@@ -285,7 +315,7 @@ The installer handles the firewall rule and start-up.
 
 ---
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -299,7 +329,7 @@ To see the background service's log: `journalctl --user -u tonefer -n 50`
 
 ---
 
-## 12. Uninstall
+## 13. Uninstall
 
 - **Ubuntu app:** `sudo apt remove tonefer` (or remove it in App Center).
 - **Windows app:** Settings → Apps → Installed apps → Tonefer → Uninstall.
@@ -309,7 +339,7 @@ Your files (`~/Tonefer`) and pairing (`~/.tonefer`) are kept. Delete those folde
 
 ---
 
-## 13. Privacy and security
+## 14. Privacy and security
 
 - **Local only:** no servers, accounts, analytics or cloud. Data moves directly between your two devices.
 - **End-to-end encrypted:** every message and file is sealed with XSalsa20‑Poly1305 using a 256‑bit key that is shared only through the QR code.

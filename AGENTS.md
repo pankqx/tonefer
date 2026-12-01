@@ -23,9 +23,10 @@ Tonefer moves notes, photos, files and folders between a phone and a laptop over
 | `server.py` | The laptop app: aiohttp server, pairing, encryption, history, all routes (`/api/*` for phones, `/desk/*` for the laptop view) |
 | `transfer.py` | Protocol v2: chunked uploads/downloads of any size, streaming ZIP64 for folders |
 | `netinfo.py` | Picks addresses, reads the Wi-Fi name, detects the firewall; `./run.sh doctor` |
-| `gallery.py` | The Gallery tab: scans folders, reads photo dates, thumbnails, trash |
+| `gallery.py` | The Gallery tab: scans folders, reads photo dates, thumbnails, trash, and the photo editor's save (`save_edit`) |
+| `backup.py` | The Phone backup tab: finds every photo and video on an Android phone over `adb` (USB debugging) and copies or moves it into `~/Tonefer/Phone backup/<year>/<year>-<month>/`. State in `.backup/state.db` inside the library. Never deletes from the phone unless size and MD5 match |
 | `update.py` | One-click updates from GitHub Releases |
-| `web/desk/`, `web/phone/`, `web/static/` | Laptop and phone interfaces (plain HTML/JS, tweetnacl, IBM Plex Mono) |
+| `web/desk/`, `web/phone/`, `web/static/` | Laptop and phone interfaces (plain HTML/JS, tweetnacl, IBM Plex Mono). `editor.js` is the Gallery photo editor, `backup.js` the Phone backup tab |
 | `desktop/tonefer_app.py` | Ubuntu app window (GTK + WebKit) |
 | `desktop/tonefer_win.py` | Windows app (tray icon + window) |
 | `packaging/` | `.deb` builder and the Windows installer (Inno Setup) |
