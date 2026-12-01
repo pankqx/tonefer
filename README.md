@@ -1,18 +1,21 @@
 <div align="center">
 
+<a href="https://pankqx.github.io/tonefer/"><img src="docs/banner.png" alt="Tonefer: phone to laptop, nothing in between" width="100%"></a>
+
 # Tonefer
 
 **Private, offline transfer between your phone and your laptop.**
 
 Developed and owned by **K S Pankaj**
 
-Notes, photos and files move instantly over a phone hotspot or USB cable, end-to-end encrypted. No cloud, accounts or internet needed.
+[![Website](https://img.shields.io/badge/website-pankqx.github.io%2Ftonefer-279595?style=flat-square)](https://pankqx.github.io/tonefer/)
+[![Latest release](https://img.shields.io/github/v/release/pankqx/tonefer?style=flat-square&color=fd6651&label=release)](https://github.com/pankqx/tonefer/releases/latest)
+[![Release build](https://img.shields.io/github/actions/workflow/status/pankqx/tonefer/release.yml?branch=main&style=flat-square&label=build)](https://github.com/pankqx/tonefer/actions/workflows/release.yml)
+[![Platforms](https://img.shields.io/badge/runs_on-Ubuntu%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20browser-232120?style=flat-square)](#install)
 
-[User guide](GUIDE.md) · [Android app](https://github.com/pankqx/tonefer-android) · [Protocol](docs/PROTOCOL.md)
+Notes, photos, files and whole folders move instantly over a phone hotspot or USB cable, end-to-end encrypted. No cloud, accounts or internet needed.
 
-<img src="docs/screenshots/loader.gif" alt="Tonefer start-up animation" width="620">
-
-<img src="docs/screenshots/laptop.png" alt="Tonefer on the laptop" width="820">
+**[Website](https://pankqx.github.io/tonefer/)** · [Download](#install) · [User guide](GUIDE.md) · [Android app](https://github.com/pankqx/tonefer-android) · [Protocol](docs/PROTOCOL.md)
 
 </div>
 
@@ -36,10 +39,17 @@ Most phone-to-laptop tools go through someone else's server, need an account, or
 | **Auto hotspot** | The laptop joins your phone's hotspot by itself. Shares made while it's away are queued and delivered automatically. |
 | **Built-in help** | An Instructions tab on the laptop (<kbd>F1</kbd>) and a help sheet on the phone. |
 
+## Screens
+
 <p align="center">
-  <img src="docs/screenshots/phone.png" alt="Phone view" width="260">
+  <img src="docs/screenshots/laptop.png" alt="Tonefer on the laptop" width="820">
+</p>
+<p align="center">
+  <img src="docs/screenshots/phone.png" alt="Phone view" width="250">
   &nbsp;&nbsp;
-  <img src="docs/screenshots/phone-welcome.png" alt="Pairing on the phone" width="260">
+  <img src="docs/screenshots/phone-welcome.png" alt="Pairing on the phone" width="250">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/loader.gif" alt="Tonefer start-up animation" width="250">
 </p>
 
 ## Install
@@ -51,7 +61,7 @@ Most phone-to-laptop tools go through someone else's server, need an account, or
 | **Laptop browser** | While Tonefer runs: **http://127.0.0.1:8765/desk** in any browser |
 | **Android** | **[tonefer.apk](https://github.com/pankqx/tonefer-android/releases/latest/download/tonefer.apk)** (or just Chrome on the phone) |
 
-Every release is built, installed and tested automatically on Ubuntu 24.04 and Windows. Full walkthrough: **[user guide](GUIDE.md)**.
+Or let **[the website](https://pankqx.github.io/tonefer/#download)** pick the right one for your device. Every release is built, installed and tested automatically on Ubuntu 24.04 and Windows. Full walkthrough: **[user guide](GUIDE.md)**.
 
 ## How it works
 
@@ -84,7 +94,12 @@ packaging/windows/     Windows icon + Inno Setup installer
 packaging/build-deb.sh Builds the .deb (CI builds, installs and tests it on every push)
 scripts/               One-click install / uninstall / launcher (Ubuntu)
 docs/PROTOCOL.md       Wire protocol (used by the Android app)
+site/                  The website (pankqx.github.io/tonefer): HTML, CSS, a three.js scroll story
+scripts/build-site.sh  Assembles site/ + screenshots into _site/ for GitHub Pages
+AGENTS.md              How to work on this repo (for collaborators and AI coding agents)
 ```
+
+Preview the website locally with `./scripts/build-site.sh && python3 -m http.server -d _site 8000`, then open http://localhost:8000. Pushing changes under `site/` to `main` redeploys it.
 
 Configuration (environment variables): `TONEFER_PORT` (8765), `TONEFER_FILES` (`~/Tonefer`) and `TONEFER_HOME` (`~/.tonefer`).
 
@@ -102,6 +117,7 @@ Configuration (environment variables): `TONEFER_PORT` (8765), `TONEFER_FILES` (`
 - [x] Ubuntu app (.deb) with its own window
 - [x] Windows app with installer
 - [x] Folders as zip and files of any size (chunked, encrypted)
+- [x] Website with a download for every platform
 - [ ] Clipboard sync (quick-settings tile)
 
 ---
