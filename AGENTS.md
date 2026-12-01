@@ -55,7 +55,7 @@ The laptop view is at http://127.0.0.1:8765/desk. Settings come from environment
 
 - `VERSION` is the app version. The release workflow tags `v<VERSION>`, and the in-app updater compares against it. **Bump `VERSION` whenever a change should reach users**; pushing app changes without a bump rebuilds the same release, and nobody gets prompted to update.
 - `release.yml` runs on pushes to `main` that touch app files. It builds the `.deb` and `ToneferSetup.exe`, installs both like a user would, checks the server answers, then publishes the release with stable file names (`releases/latest/download/tonefer.deb`, `ToneferSetup.exe`, `Tonefer-portable.zip`). Screenshots and logs from each run are force-pushed to the `ci-output` and `ci-output-windows` branches.
-- Pushes that only touch `site/`, `docs/`, Markdown, `LICENSE` or the website scripts skip the release (see `paths-ignore`).
+- Pushes that only touch `site/`, `docs/`, Markdown, `LICENSE`, `.gitignore` or the website scripts skip the release (see `paths-ignore`). A push that also touches app code still releases.
 - If you rename a release asset, update the links in `README.md`, `GUIDE.md`, `site/index.html` and `site/js/main.js`.
 
 ## Website (`site/`)

@@ -12,6 +12,8 @@ on:
       - "LICENSE"
       - ".github/workflows/pages.yml"
       - "scripts/build-site.sh"
+      - "scripts/three-entry.js"
+      - ".gitignore"
   workflow_dispatch:
 
 permissions:
