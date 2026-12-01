@@ -420,6 +420,7 @@
               <tr><td>Find something old</td><td>Type in the search box above the history</td></tr>
               <tr><td>Browse photos, videos and files</td><td><i>Gallery</i> tab. Newest first, grouped by day. Click to view; arrow keys or the scroll wheel move to the next one; videos play at once</td></tr>
               <tr><td>Delete from the Gallery</td><td><kbd>Delete</kbd> in the viewer, or <i>Select</i> several and <i>Move to Trash</i>. Files go to the system Trash, so you can restore them</td></tr>
+              <tr><td>Edit a photo</td><td>Open it in the Gallery, press <i>Edit</i> (or <kbd>E</kbd>). Crop, turn, mirror, light, contrast, colour. <i>Save as copy</i> keeps the original; <i>Replace original</i> puts the original in the Trash</td></tr>
               <tr><td>Add a folder to the Gallery</td><td>Gallery → <i>Folders</i> → <i>Add a folder</i></td></tr>
               <tr><td>Copy a received note</td><td>Click the copy icon on the message</td></tr>
               <tr><td>Open or save a photo</td><td>Click it, then <i>Save</i></td></tr>
@@ -503,6 +504,7 @@
 <div class="lb" id="lb" hidden>
   <div class="lb-top">
     <div class="meta"><b id="lbName"></b><small id="lbInfo"></small></div>
+    <button class="lb-btn" id="lbEdit" hidden>Edit</button>
     <button class="lb-btn" id="lbSend">Send to phone</button>
     <button class="lb-btn" id="lbFolder">Show in folder</button>
     <button class="lb-btn danger" id="lbTrash">Move to Trash</button>
@@ -511,6 +513,43 @@
   <div class="lb-stage" id="lbStage">
     <button class="lb-nav prev" id="lbPrev" aria-label="Previous">‹</button>
     <button class="lb-nav next" id="lbNext" aria-label="Next">›</button>
+  </div>
+</div>
+
+<div class="ed" id="ed" hidden role="dialog" aria-label="Edit photo">
+  <div class="ed-top">
+    <div class="meta"><b id="edName"></b><small id="edInfo">Drag on the photo to crop</small></div>
+    <button class="lb-btn" id="edReset">Reset</button>
+    <button class="lb-btn" id="edCancel">Cancel</button>
+    <button class="lb-btn" id="edReplace" title="The original goes to the Trash, so you can restore it">Replace original</button>
+    <button class="lb-btn primary" id="edCopy">Save as copy</button>
+  </div>
+  <div class="ed-main">
+    <div class="ed-stage" id="edStage">
+      <div class="ed-frame" id="edFrame">
+        <canvas id="edCanvas"></canvas>
+        <div class="ed-shade" id="edShade"></div>
+        <div class="ed-crop" id="edCrop"><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div>
+      </div>
+      <div class="ed-busy" id="edBusy" hidden>Saving…</div>
+    </div>
+    <aside class="ed-side">
+      <h4>Crop</h4>
+      <div class="ed-ratios" id="edRatios">
+        <button data-r="free" aria-pressed="true">Free</button><button data-r="orig">Original</button><button data-r="1">1:1</button>
+        <button data-r="1.3333">4:3</button><button data-r="0.75">3:4</button><button data-r="1.7778">16:9</button><button data-r="0.5625">9:16</button>
+      </div>
+      <h4>Turn</h4>
+      <div class="ed-tools">
+        <button id="edRotL" title="Rotate left">⟲ Left</button><button id="edRotR" title="Rotate right">⟳ Right</button>
+        <button id="edFlipH" title="Mirror">⇋ Mirror</button><button id="edFlipV" title="Flip upside down">⇵ Flip</button>
+      </div>
+      <h4>Adjust</h4>
+      <label class="ed-slider">Light <output id="edBo">0</output><input type="range" id="edB" min="50" max="150" value="100"></label>
+      <label class="ed-slider">Contrast <output id="edCo">0</output><input type="range" id="edC" min="50" max="150" value="100"></label>
+      <label class="ed-slider">Colour <output id="edSo">0</output><input type="range" id="edS" min="0" max="200" value="100"></label>
+      <p class="ed-hint">Double-click a slider to reset it. <kbd>Esc</kbd> cancels, <kbd>Ctrl+S</kbd> saves a copy.</p>
+    </aside>
   </div>
 </div>
 
@@ -526,6 +565,7 @@
 
 <script src="/static/common.js"></script>
 <script src="/static/desk.js"></script>
+<script src="/static/editor.js"></script>
 <script src="/static/gallery.js"></script>
 </body>
 </html>

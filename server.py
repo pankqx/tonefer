@@ -977,6 +977,19 @@ class Tonefer:
         reveal(Path(os.path.dirname(e.path)) if body.get("folder") else Path(e.path))
         return web.json_response({"ok": True})
 
+    async def desk_gallery_edit(self, request):
+        body = await request.json()
+        e = self.gallery.get(str(body.get("id")))
+        if e is None or not os.path.exists(e.path):
+            raise web.HTTPNotFound()
+        mode = "replace" if body.get("mode") == "replace" else "copy"
+        try:
+            path = await asyncio.to_thread(gal.save_edit, e, body.get("ops") or {}, mode)
+        except (OSError, ValueError, KeyError, TypeError) as err:
+            return web.json_response({"error": str(err) or "Couldn't save the photo."}, status=400)
+        await self.rescan_gallery()
+        return web.json_response({"id": gal.entry_id(path), "path": path})
+
     async def desk_gallery_send(self, request):
         """Offers gallery files to the phone straight from where they are (nothing is copied)."""
         body = await request.json()
@@ -1384,6 +1397,7 @@ class Tonefer:
         r.add_post("/desk/api/gallery/trash", self.desk_gallery_trash)
         r.add_post("/desk/api/gallery/open", self.desk_gallery_open)
         r.add_post("/desk/api/gallery/send", self.desk_gallery_send)
+        r.add_post("/desk/api/gallery/edit", self.desk_gallery_edit)
         r.add_get("/desk/api/gallery/folders", self.desk_gallery_folders)
         r.add_post("/desk/api/gallery/folders", self.desk_gallery_folders)
         r.add_get("/desk/api/update", self.desk_update_get)
