@@ -410,7 +410,7 @@ export class PhoneScreen extends Screen {
 
   // st: { mode:'welcome'|'scan'|'chat', scan (0..1 sweep), scanned, items, time }
   draw(st) {
-    const sig = [st.mode, st.scan.toFixed(3), st.scanned.toFixed(2),
+    const sig = [st.mode, st.mode === 'scan' ? st.scan.toFixed(3) : 0, st.scanned.toFixed(2),
       st.items.map((i) => `${i.t.toFixed(2)}:${(i.progress ?? 1).toFixed(2)}`).join(',')].join('|');
     if (!this.begin(sig)) return;
     const { ctx } = this;

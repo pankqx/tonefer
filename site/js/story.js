@@ -241,7 +241,8 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   // ---------------------------------------------------------------- post
   let composer = null;
   let bloom = null;
-  const lowPower = (navigator.hardwareConcurrency || 8) <= 4;
+  // Quality steps down by itself on slow machines: 2 = bloom + sharp, 1 = no bloom, 0 = fewer pixels.
+  let quality = 2;
 
   // ---------------------------------------------------------------- layout
   let W = 1, H = 1, narrow = false, camK = 1;
@@ -288,7 +289,8 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     const aspect = W / H;
     narrow = aspect < 0.95;
     camK = narrow ? clamp(1.3 / aspect, 1, 2.5) : 1;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, narrow ? 1.5 : 1.75));
+    const dpr = window.devicePixelRatio || 1;
+    renderer.setPixelRatio(quality === 2 ? Math.min(dpr, narrow ? 1.5 : 1.75) : quality === 1 ? Math.min(dpr, 1.25) : Math.min(dpr, 0.8));
     renderer.setSize(W, H, false);
     camera.aspect = aspect;
     camera.fov = narrow ? 40 : 34;
@@ -299,7 +301,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     const px = renderer.getPixelRatio();
     dustMat.uniforms.uPx.value = px;
     linkMat.uniforms.uPx.value = px;
-    const wantBloom = !narrow && !lowPower;
+    const wantBloom = !narrow && quality === 2;
     if (wantBloom && !composer) {
       composer = new THREE.EffectComposer(renderer);
       composer.addPass(new THREE.RenderPass(scene, camera));
@@ -404,11 +406,24 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     return out;
   }
 
+  // Average frame time over ~45 smooth frames; if it's slow, step quality down once and measure again.
+  let qSum = 0, qN = 0;
+  function adapt(raw) {
+    if (quality === 0 || raw > 0.25 || document.hidden) return; // ignore pauses and throttled tabs
+    qSum += raw; qN++;
+    if (qN < 45) return;
+    const avg = qSum / qN;
+    qSum = 0; qN = 0;
+    if (avg > 0.034) { quality--; resize(); }
+  }
+
   function frame(now) {
     if (!running) return;
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const raw = (now - last) / 1000;
+    const dt = Math.min(0.05, raw);
     last = now;
+    adapt(raw);
     time += dt;
     const target = scrollP();
     p += (target - p) * (1 - Math.exp(-dt * 7));
