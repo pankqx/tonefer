@@ -216,7 +216,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     size: 0.03 + Math.random() * 0.035, spin: Math.random() * TAU, orbit: 0.62 + Math.random() * 0.4, tilt: (Math.random() - 0.5) * 1.2,
   }));
   const COL = {
-    teal: new THREE.Color(0.35, 2.4, 2.25), coral: new THREE.Color(2.8, 0.75, 0.55), sun: new THREE.Color(2.6, 2.1, 0.6),
+    teal: new THREE.Color(0.3, 1.9, 1.8), coral: new THREE.Color(2.4, 0.6, 0.45), sun: new THREE.Color(2.2, 1.8, 0.5),
   };
   // the "link": a dotted beam between the two screens
   const LINK = 90;
@@ -237,11 +237,25 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   const link = new THREE.Points(linkGeo, linkMat);
   link.frustumCulled = false;
   scene.add(link);
+  // a soft glow around every packet (cheaper and steadier than a bloom pass)
+  const haloGeo = new THREE.BufferGeometry();
+  const hp = new Float32Array(N * 3), hc = new Float32Array(N * 3), hs = new Float32Array(N);
+  haloGeo.setAttribute('position', new THREE.BufferAttribute(hp, 3));
+  haloGeo.setAttribute('aColor', new THREE.BufferAttribute(hc, 3));
+  haloGeo.setAttribute('aSize', new THREE.BufferAttribute(hs, 1));
+  const haloMat = new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
+    uniforms: { uScale: { value: 800 } },
+    vertexShader: 'attribute vec3 aColor; attribute float aSize; uniform float uScale; varying vec3 vC; void main(){ vC = aColor; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = aSize * uScale / -mv.z; gl_Position = projectionMatrix * mv; }',
+    fragmentShader: 'varying vec3 vC; void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; float a = pow(max(0.0, 1.0 - d), 2.4) * 0.6; gl_FragColor = vec4(vC, a); }',
+  });
+  const halos = new THREE.Points(haloGeo, haloMat);
+  halos.frustumCulled = false;
+  scene.add(halos);
+  const GLOW = { teal: [0.23, 0.78, 0.74], coral: [0.99, 0.42, 0.33], sun: [0.99, 0.85, 0.36] };
 
   // ---------------------------------------------------------------- post
-  let composer = null;
-  let bloom = null;
-  // Quality steps down by itself on slow machines: 2 = bloom + sharp, 1 = no bloom, 0 = fewer pixels.
+  // Quality steps down by itself on slow machines: 2 = sharp, 1 = fewer pixels, 0 = fewest pixels.
   let quality = 2;
 
   // ---------------------------------------------------------------- layout
@@ -301,16 +315,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     const px = renderer.getPixelRatio();
     dustMat.uniforms.uPx.value = px;
     linkMat.uniforms.uPx.value = px;
-    const wantBloom = !narrow && quality === 2;
-    if (wantBloom && !composer) {
-      composer = new THREE.EffectComposer(renderer);
-      composer.addPass(new THREE.RenderPass(scene, camera));
-      bloom = new THREE.UnrealBloomPass(new THREE.Vector2(W, H), 0.75, 0.55, 0.9);
-      composer.addPass(bloom);
-      composer.addPass(new THREE.OutputPass());
-    }
-    if (!wantBloom && composer) { composer.dispose(); composer = null; }
-    if (composer) { composer.setPixelRatio(px); composer.setSize(W, H); }
+    haloMat.uniforms.uScale.value = (H * px) / (2 * Math.tan((camera.fov * Math.PI) / 360));
     K = buildKeys();
   }
   resize();
@@ -535,10 +540,12 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
       const s = seeds[i];
       let inten = 0;
       let col = COL.teal;
+      let glow = GLOW.teal;
       let t;
       if (s.lane === 2) { // laptop → phone: the pairing key, or replies
         inten = Math.max(keyI, downI);
         col = keyI > downI ? COL.sun : COL.coral;
+        glow = keyI > downI ? GLOW.sun : GLOW.coral;
         t = 1 - ((time * flow + s.off) % 1);
       } else {
         inten = upI;
@@ -556,6 +563,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
         v.set(Math.cos(a) * s.orbit, Math.sin(a * 2) * 0.12 + Math.sin(a) * s.tilt * 0.7, Math.sin(a) * s.orbit * 0.8).add(phone.position);
         scale = s.size * 0.75 * idle;
         col = s.lane === 0 ? COL.teal : s.lane === 1 ? COL.coral : COL.sun;
+        glow = s.lane === 0 ? GLOW.teal : s.lane === 1 ? GLOW.coral : GLOW.sun;
       }
       e3.set(time * 1.3 + s.spin, time * 0.9 + s.spin, 0);
       q.setFromEuler(e3);
@@ -563,7 +571,13 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
       m4.compose(v, q, sc);
       packets.setMatrixAt(i, m4);
       packets.setColorAt(i, col);
+      hp[i * 3] = v.x; hp[i * 3 + 1] = v.y; hp[i * 3 + 2] = v.z;
+      hc[i * 3] = glow[0]; hc[i * 3 + 1] = glow[1]; hc[i * 3 + 2] = glow[2];
+      hs[i] = scale * 7;
     }
+    haloGeo.attributes.position.needsUpdate = true;
+    haloGeo.attributes.aColor.needsUpdate = true;
+    haloGeo.attributes.aSize.needsUpdate = true;
     packets.instanceMatrix.needsUpdate = true;
     if (packets.instanceColor) packets.instanceColor.needsUpdate = true;
 
@@ -589,7 +603,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     camera.position.copy(camPos);
     camera.lookAt(camTgt);
 
-    if (composer) composer.render(); else renderer.render(scene, camera);
+    renderer.render(scene, camera);
     updateOverlays(p, dt, active, speed);
   }
 
