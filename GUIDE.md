@@ -2,22 +2,25 @@
 
 This guide takes you from download to everyday one-click use. No Git or programming knowledge is needed: copy each command and paste it into a terminal.
 
+> **Website:** [pankqx.github.io/tonefer](https://pankqx.github.io/tonefer/) shows how Tonefer works and offers the right download for your device.
+
 > **Where things run:** the Tonefer app runs on your **laptop**. Your **phone** uses either the Tonefer Android app or a page in Chrome. Nothing needs to be uploaded to the internet.
 
 ## Contents
 
 1. [Requirements](#1-requirements)
 2. [Install: Ubuntu app, Windows app, browser, Android](#2-install--choose-how-you-want-to-use-it)
-3. [One-click setup (source install)](#3-one-click-setup-only-for-option-b)
+3. [One-click setup (source install)](#3-one-click-setup-only-when-running-from-source-on-ubuntu)
 4. [Pair your phone](#4-pair-your-phone)
 5. [Everyday use](#5-everyday-use)
 6. [Connection options, auto hotspot & speed](#6-connection-options)
 7. [Android app](#7-android-app)
-8. [Updating](#8-updating)
-9. [Windows](#9-windows)
-10. [Troubleshooting](#10-troubleshooting)
-11. [Uninstall](#11-uninstall)
-12. [Privacy and security](#12-privacy-and-security)
+8. [Gallery: photos, videos and files](#8-gallery-your-photos-videos-and-files)
+9. [Updating](#9-updating)
+10. [Windows](#10-windows)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Uninstall](#12-uninstall)
+13. [Privacy and security](#13-privacy-and-security)
 
 ---
 
@@ -33,7 +36,7 @@ This guide takes you from download to everyday one-click use. No Git or programm
 
 ## 2. Install — choose how you want to use it
 
-Tonefer always runs on the laptop. Pick any of these; they all share the same pairing, history and files.
+Tonefer always runs on the laptop. Pick any of these; they all share the same pairing, history and files. The [website](https://pankqx.github.io/tonefer/#download) has the same downloads and highlights the one for the device you're on.
 
 | Where | How | Best for |
 |---|---|---|
@@ -93,7 +96,7 @@ To have the laptop also join your phone's hotspot by itself, add its name. Join 
 ./scripts/install-ubuntu.sh --hotspot "Your Hotspot Name"
 ```
 
-The installer sets up five things, and each can be undone (see section 11):
+The installer sets up five things, and each can be undone (see section 12):
 
 | | What it does | Why it helps |
 |---|---|---|
@@ -244,7 +247,7 @@ If the page doesn't open: check the other phone is on the hotspot (not mobile da
 
 ---
 
-## Gallery: your photos, videos and files
+## 8. Gallery: your photos, videos and files
 
 The **Gallery** tab in the laptop app (Ubuntu and Windows) shows every photo, video and file in your Pictures, Videos, Downloads, Desktop, Documents and Tonefer folders, newest first and grouped by day. Use **Folders → Add a folder** for anything else, such as an external drive.
 
@@ -261,7 +264,7 @@ On Android, open the menu → **Gallery** for the same timeline of the phone's p
 
 ---
 
-## 8. Updating
+## 9. Updating
 
 **Laptop app.** Tonefer looks for a new version when it starts and every few hours (this needs internet). When it finds one, it downloads and installs it by itself as soon as nothing is being transferred, then restarts on the new version. No password is needed: updates go into your home folder (`~/.local/share/tonefer`), and the installed app hands over to the newest copy when it starts. **Tools → Check for updates** does the same on demand. To stop automatic installs, untick **Install updates automatically**. Your pairing, history and files are never touched.
 
@@ -271,7 +274,7 @@ On Android, open the menu → **Gallery** for the same timeline of the phone's p
 
 ---
 
-## 9. Windows
+## 10. Windows
 
 Install **ToneferSetup.exe** (section 2). Then:
 
@@ -282,7 +285,7 @@ The installer handles the firewall rule and start-up.
 
 ---
 
-## 10. Troubleshooting
+## 11. Troubleshooting
 
 | Symptom | Fix |
 |---|---|
@@ -296,7 +299,7 @@ To see the background service's log: `journalctl --user -u tonefer -n 50`
 
 ---
 
-## 11. Uninstall
+## 12. Uninstall
 
 - **Ubuntu app:** `sudo apt remove tonefer` (or remove it in App Center).
 - **Windows app:** Settings → Apps → Installed apps → Tonefer → Uninstall.
@@ -306,7 +309,7 @@ Your files (`~/Tonefer`) and pairing (`~/.tonefer`) are kept. Delete those folde
 
 ---
 
-## 12. Privacy and security
+## 13. Privacy and security
 
 - **Local only:** no servers, accounts, analytics or cloud. Data moves directly between your two devices.
 - **End-to-end encrypted:** every message and file is sealed with XSalsa20‑Poly1305 using a 256‑bit key that is shared only through the QR code.
