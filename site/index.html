@@ -1,0 +1,310 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tonefer · Phone to laptop. Nothing in between.</title>
+  <meta name="description" content="Tonefer sends notes, photos, files and whole folders between your phone and your laptop over your own hotspot or a USB cable. End-to-end encrypted. No cloud, no account, no internet. Built by K S Pankaj.">
+  <meta name="author" content="K S Pankaj">
+  <meta name="theme-color" content="#0a0b0b">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://pankqx.github.io/tonefer/">
+  <link rel="icon" href="img/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="img/icon-180.png">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Tonefer">
+  <meta property="og:title" content="Tonefer · Phone to laptop. Nothing in between.">
+  <meta property="og:description" content="Private, offline, end-to-end encrypted transfer between your phone and your laptop. Built by K S Pankaj.">
+  <meta property="og:url" content="https://pankqx.github.io/tonefer/">
+  <meta property="og:image" content="https://pankqx.github.io/tonefer/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://pankqx.github.io/tonefer/img/og.png">
+
+  <link rel="preload" href="fonts/plex-mono-500.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/plex-mono-600.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="modulepreload" href="vendor/three.module.js">
+  <link rel="stylesheet" href="css/site.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body class="is-loading">
+
+  <!-- Start-up: a short "secure link" handshake while the 3D scene loads -->
+  <div class="loader" aria-hidden="true">
+    <div class="loader-mark">
+      <span class="lm-top"></span><span class="lm-bot"></span>
+    </div>
+    <div class="loader-word" data-scramble-loader>tonefer</div>
+    <div class="loader-line"><span>establishing private link</span><i></i></div>
+  </div>
+
+  <header class="nav">
+    <a class="brand" href="#top" aria-label="Tonefer home">
+      <svg class="brand-mark" viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100"/><path d="M20 38h56m-14-14 14 14-14 14M80 62H24m14-14-14 14 14 14"/></svg>
+      <span>tonefer</span>
+    </a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#how" data-goto="0.2">How it works</a>
+      <a href="#features">Features</a>
+      <a href="#screens">Screens</a>
+      <a href="#download">Download</a>
+    </nav>
+    <div class="nav-end">
+      <a class="nav-gh" href="https://github.com/pankqx/tonefer" target="_blank" rel="noopener">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        <span>GitHub</span>
+      </a>
+      <a class="btn btn-sm btn-primary" href="#download">Get Tonefer</a>
+    </div>
+  </header>
+
+  <main id="top">
+
+    <!-- ============================================================ 3D scroll story -->
+    <section class="story" aria-label="How Tonefer works">
+      <div class="stage">
+        <canvas class="gl" aria-hidden="true"></canvas>
+        <div class="fallback" aria-hidden="true">
+          <img src="screens/laptop-dark.png" alt="" loading="lazy">
+          <img src="screens/phone.png" alt="" loading="lazy">
+        </div>
+        <div class="shade" aria-hidden="true"></div>
+
+        <div class="hero" data-range="-1,0.075">
+          <p class="kicker"><span class="dot"></span>Private · Offline · End-to-end encrypted</p>
+          <h1>
+            <span class="h1-line" data-scramble>Phone to laptop.</span>
+            <span class="h1-line h1-dim"><span data-scramble>Nothing in between.</span><i class="caret" aria-hidden="true"></i></span>
+          </h1>
+          <p class="lede">Tonefer sends notes, photos, files and whole folders between your phone and your laptop over your own hotspot or a USB cable. No cloud. No account. No internet.</p>
+          <div class="cta">
+            <a class="btn btn-primary" data-dl href="#download"><span data-dl-label>Download Tonefer</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M2 14.5h12"/></svg></a>
+            <a class="btn btn-ghost" href="#how" data-goto="0.2">See how it works</a>
+          </div>
+          <p class="byline">Built by <a href="https://www.linkedin.com/in/pankqx" target="_blank" rel="noopener">K S Pankaj</a></p>
+        </div>
+
+        <article class="chapter" id="how" data-range="0.15,0.375">
+          <p class="ch-num"><span>01</span> Pair once</p>
+          <h2>Scan once. That's the whole setup.</h2>
+          <p>Tonefer shows a QR code on your laptop. Your phone scans it and gets a 256-bit key inside the link's <code>#fragment</code>, the one part of a web address a browser never sends anywhere. No account, no sign-in, no server.</p>
+        </article>
+
+        <article class="chapter" data-range="0.41,0.61">
+          <p class="ch-num"><span>02</span> Sealed, then sent</p>
+          <h2>Only ciphertext ever crosses the air.</h2>
+          <p>Every note, photo and file is sealed with XSalsa20-Poly1305 before it leaves the device, then travels over your phone's hotspot, a USB cable or shared Wi-Fi. No internet needed, and no mobile data used.</p>
+          <dl class="ch-stats">
+            <div><dt>Hotspot</dt><dd>3–20 MB/s</dd></div>
+            <div><dt>USB</dt><dd>15–40 MB/s</dd></div>
+            <div><dt>Cloud</dt><dd>none</dd></div>
+          </dl>
+        </article>
+
+        <article class="chapter" data-range="0.64,0.815">
+          <p class="ch-num"><span>03</span> Any size, straight in</p>
+          <h2>Whole folders. Huge videos. One go.</h2>
+          <p>Drop a folder and it travels as a zip. Big files move in small encrypted chunks, so a 10 GB video works, and a hotspot hiccup only resends one piece.</p>
+        </article>
+
+        <article class="chapter chapter-end" data-range="0.85,2">
+          <p class="ch-num"><span>04</span> Yours, on both sides</p>
+          <h2>It all stays between your two devices.</h2>
+          <p>Every transfer sits in a shared history on the phone and the laptop until you clear it. Unpair, and the key is gone for good.</p>
+          <div class="cta">
+            <a class="btn btn-primary" data-dl href="#download"><span data-dl-label>Download Tonefer</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v10M3.5 7.5 8 12l4.5-4.5M2 14.5h12"/></svg></a>
+            <a class="btn btn-ghost" href="#features">Everything it does</a>
+          </div>
+        </article>
+
+        <div class="hud" data-range="0.425,0.61" aria-hidden="true">
+          <div class="hud-head"><span>LINK · hotspot 5 GHz</span><span><b class="hud-speed">0.0</b> MB/s</span></div>
+          <ol class="hud-log"></ol>
+        </div>
+
+        <ol class="rail" aria-hidden="true">
+          <li data-chapter="0.12,0.4"><span>01</span>Pair</li>
+          <li data-chapter="0.4,0.63"><span>02</span>Seal</li>
+          <li data-chapter="0.63,0.835"><span>03</span>Send</li>
+          <li data-chapter="0.835,2"><span>04</span>Keep</li>
+        </ol>
+
+        <div class="scroll-hint" data-range="-1,0.03" aria-hidden="true"><span>Scroll</span><i></i></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ marquee -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track">
+        <span>No cloud</span><b></b><span>No account</span><b></b><span>No internet</span><b></b><span>End-to-end encrypted</span><b></b><span>Any size</span><b></b><span>Ubuntu · Windows · Android · iPhone</span><b></b>
+        <span>No cloud</span><b></b><span>No account</span><b></b><span>No internet</span><b></b><span>End-to-end encrypted</span><b></b><span>Any size</span><b></b><span>Ubuntu · Windows · Android · iPhone</span><b></b>
+      </div>
+    </div>
+
+    <!-- ============================================================ features -->
+    <section class="features" id="features">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <p class="label"><span>02</span> What it does</p>
+          <h2 data-scramble>Made for the gap between your pocket and your desk.</h2>
+          <p class="sec-lede">One small app on each side. Everything moves directly between them, and nothing else is ever involved.</p>
+        </header>
+
+        <div class="grid">
+          <article class="tile reveal">
+            <div class="glyph">
+              <svg viewBox="0 0 160 72" class="g-signal"><circle cx="16" cy="58" r="5"/><path class="arc a1" d="M16 42a16 16 0 0 1 16 16"/><path class="arc a2" d="M16 28a30 30 0 0 1 30 30"/><path class="arc a3" d="M16 14a44 44 0 0 1 44 44"/><text x="78" y="26" class="lb l1">hotspot</text><text x="78" y="44" class="lb l2">usb</text><text x="78" y="62" class="lb l3">wi-fi</text></svg>
+            </div>
+            <h3>Works anywhere</h3>
+            <p>Phone hotspot, USB tethering or shared Wi-Fi. Internet isn't needed, and local transfers don't use mobile data.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph glyph-lock">
+              <svg viewBox="0 0 48 72"><rect x="8" y="30" width="32" height="28"/><path d="M14 30v-8a10 10 0 0 1 20 0v8"/><rect class="fill" x="22" y="40" width="4" height="9"/></svg>
+              <span class="hexrow" data-hex="24"></span>
+            </div>
+            <h3>End-to-end encrypted</h3>
+            <p>One QR scan shares a 256-bit key. Every payload is sealed with XSalsa20-Poly1305, and anything that doesn't decrypt is rejected.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph"><div class="chunks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+            <h3>No size limit</h3>
+            <p>Folders travel as a zip, in either direction. Multi-gigabyte files move in small encrypted chunks that resume after a dropout.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph">
+              <svg viewBox="0 0 160 72" class="g-p2p"><rect x="10" y="10" width="28" height="52" rx="4"/><rect x="122" y="10" width="28" height="52" rx="4"/><g class="dots"><circle cx="50" cy="36" r="3"/><circle cx="50" cy="36" r="3"/><circle cx="50" cy="36" r="3"/></g><text x="80" y="68" text-anchor="middle" class="lb">no laptop</text></svg>
+            </div>
+            <h3>Phone to phone</h3>
+            <p>No laptop around? The Android app shows a code, and any other phone, iPhone too, scans it with its camera. No app needed there.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph">
+              <svg viewBox="0 0 160 72" class="g-guest"><rect x="56" y="8" width="96" height="56"/><circle class="me" cx="128" cy="36" r="6"/><circle class="guest" cx="24" cy="36" r="6"/><path class="door" d="M56 24v24"/><text x="104" y="22" text-anchor="middle" class="lb">session</text></svg>
+            </div>
+            <h3>Guest sessions</h3>
+            <p>A friend scans a separate code and sends to your laptop with their own key. They only see their own transfers, and they're cut off when you end it.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph">
+              <svg viewBox="0 0 160 72" class="g-gauge"><path class="track" d="M30 64a50 50 0 0 1 100 0"/><path class="val" d="M30 64a50 50 0 0 1 100 0"/><line class="needle" x1="80" y1="64" x2="80" y2="24"/><circle cx="80" cy="64" r="4"/></svg>
+            </div>
+            <h3>Live speedometer</h3>
+            <p>Measures the real speed of every transfer while the bytes cross the network, plus a one-click speed test.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph">
+              <svg viewBox="0 0 160 72" class="g-hotspot"><circle class="ring r1" cx="80" cy="40" r="10"/><circle class="ring r2" cx="80" cy="40" r="10"/><circle class="ring r3" cx="80" cy="40" r="10"/><circle cx="80" cy="40" r="4"/></svg>
+            </div>
+            <h3>Auto hotspot</h3>
+            <p>Turn on your hotspot and the laptop joins it by itself. Anything you share while it's away is queued and delivered.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph"><div class="timeline"><i></i><i></i><i></i><i></i><i></i></div></div>
+            <h3>History &amp; gallery</h3>
+            <p>Every transfer stays in a timeline on both devices. The gallery shows your photos and videos by the day they were taken.</p>
+          </article>
+
+          <article class="tile reveal">
+            <div class="glyph">
+              <svg viewBox="0 0 160 72" class="g-share"><circle cx="22" cy="20" r="6"/><circle cx="22" cy="52" r="6"/><circle cx="46" cy="36" r="6"/><path d="M27 23l14 10M27 49l14-10"/><path class="arrow" d="M62 36h44m-10-10 10 10-10 10"/><rect class="tf" x="118" y="16" width="40" height="40"/><path class="tf-a" d="M126 31h22m-6-6 6 6-6 6M150 41h-22m6-6-6 6 6 6"/></svg>
+            </div>
+            <h3>Share from any app</h3>
+            <p>On Android, Share → Tonefer from Gallery, Files or anything else. It finds your laptop by itself, even when its address changes.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================================ screens -->
+    <section class="screens" id="screens">
+      <div class="screens-sticky">
+        <header class="sec-head screens-head reveal">
+          <p class="label"><span>03</span> On every screen</p>
+          <h2 data-scramble>The real thing, not a mockup.</h2>
+        </header>
+        <div class="screens-track">
+          <figure class="shot shot-wide"><img src="screens/laptop.png" alt="Tonefer on the laptop, light theme, with notes, a photo and a file in the history" loading="lazy" width="1440" height="900"><figcaption><span>01</span>Laptop · light</figcaption></figure>
+          <figure class="shot shot-tall"><img src="screens/phone.png" alt="Tonefer on an Android phone" loading="lazy" width="780" height="1640"><figcaption><span>02</span>Android</figcaption></figure>
+          <figure class="shot shot-wide"><img src="screens/laptop-dark.png" alt="Tonefer on the laptop, dark theme, with the live speedometer" loading="lazy" width="1440" height="900"><figcaption><span>03</span>Laptop · dark</figcaption></figure>
+          <figure class="shot shot-tall"><img src="screens/phone-welcome.png" alt="The phone's welcome screen before pairing" loading="lazy" width="780" height="1640"><figcaption><span>04</span>First run</figcaption></figure>
+          <figure class="shot shot-crop"><div class="crop"><img src="screens/ubuntu-app.png" alt="The Tonefer Ubuntu app showing the pairing QR code" loading="lazy" width="1440" height="900"></div><figcaption><span>05</span>Ubuntu app · pairing</figcaption></figure>
+          <figure class="shot shot-wide"><img src="screens/instructions.png" alt="The built-in Instructions tab" loading="lazy" width="1440" height="900"><figcaption><span>06</span>Built-in help</figcaption></figure>
+          <figure class="shot shot-wide"><img src="screens/windows-app.png" alt="The Tonefer Windows app" loading="lazy" width="1024" height="768"><figcaption><span>07</span>Windows app</figcaption></figure>
+        </div>
+        <div class="screens-bar" aria-hidden="true"><i></i></div>
+      </div>
+    </section>
+
+    <!-- ============================================================ download -->
+    <section class="download" id="download">
+      <div class="wrap">
+        <header class="sec-head reveal">
+          <p class="label"><span>04</span> Download</p>
+          <h2><span data-scramble>Get Tonefer.</span> <span class="ver">v<span data-version>1.10.1</span></span></h2>
+          <p class="sec-lede">Install it on the laptop, then pair your phone with the app or just Chrome. Every release is built, installed and tested automatically on Ubuntu and Windows.</p>
+        </header>
+
+        <div class="dl-grid">
+          <article class="dl reveal" data-os="android">
+            <p class="dl-badge">For this device</p>
+            <div class="dl-top"><h3>Android</h3><code>.apk</code></div>
+            <p>Share → Tonefer from any app, automatic discovery, notifications, gallery and phone-to-phone.</p>
+            <p class="dl-req">Android 10 or newer</p>
+            <a class="btn btn-primary" href="https://github.com/pankqx/tonefer-android/releases/latest/download/tonefer.apk">Download APK</a>
+          </article>
+          <article class="dl reveal" data-os="windows">
+            <p class="dl-badge">For this device</p>
+            <div class="dl-top"><h3>Windows</h3><code>.exe</code></div>
+            <p>Its own app window, a tray icon, starts at sign-in and opens the firewall for you.</p>
+            <p class="dl-req">Windows 10 / 11 · <a href="https://github.com/pankqx/tonefer/releases/latest/download/Tonefer-portable.zip">portable .zip</a></p>
+            <a class="btn btn-primary" href="https://github.com/pankqx/tonefer/releases/latest/download/ToneferSetup.exe">Download for Windows</a>
+          </article>
+          <article class="dl reveal" data-os="linux">
+            <p class="dl-badge">For this device</p>
+            <div class="dl-top"><h3>Ubuntu</h3><code>.deb</code></div>
+            <p>Double-click to install. Opens in its own window, runs in the background and starts at login.</p>
+            <p class="dl-req">Ubuntu 22.04 or newer</p>
+            <a class="btn btn-primary" href="https://github.com/pankqx/tonefer/releases/latest/download/tonefer.deb">Download .deb</a>
+          </article>
+          <article class="dl reveal" data-os="browser">
+            <p class="dl-badge">For this device</p>
+            <div class="dl-top"><h3>Any browser</h3><code>no install</code></div>
+            <p>While Tonefer runs on the laptop, open <code>127.0.0.1:8765/desk</code>. On a phone, Chrome works without the app, and an iPhone joins by scanning a code with its camera.</p>
+            <p class="dl-req">Chrome · Firefox · Edge · Brave</p>
+            <a class="btn btn-ghost" href="https://github.com/pankqx/tonefer/blob/main/GUIDE.md" target="_blank" rel="noopener">Read the guide</a>
+          </article>
+        </div>
+
+        <p class="dl-note reveal">Windows may say <em>"Windows protected your PC"</em> because Tonefer isn't code-signed yet: choose <b>More info → Run anyway</b>. Android asks once to allow installs from your browser.</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div class="wrap">
+      <div class="foot-word" aria-hidden="true" data-scramble-hover>tonefer</div>
+      <div class="foot-row">
+        <p class="foot-by">Built by <a href="https://www.linkedin.com/in/pankqx" target="_blank" rel="noopener">K S Pankaj</a></p>
+        <nav class="foot-links" aria-label="Project links">
+          <a href="https://github.com/pankqx/tonefer" target="_blank" rel="noopener">Source</a>
+          <a href="https://github.com/pankqx/tonefer/blob/main/GUIDE.md" target="_blank" rel="noopener">User guide</a>
+          <a href="https://github.com/pankqx/tonefer/blob/main/docs/PROTOCOL.md" target="_blank" rel="noopener">Protocol</a>
+          <a href="https://github.com/pankqx/tonefer/releases" target="_blank" rel="noopener">Releases</a>
+          <a href="https://github.com/pankqx" target="_blank" rel="noopener">@pankqx</a>
+        </nav>
+      </div>
+      <p class="foot-legal">© <span data-year>2026</span> K S Pankaj. All rights reserved. Tonefer is developed and owned by K S Pankaj. This site loads nothing from third parties and collects nothing.</p>
+    </div>
+  </footer>
+</body>
+</html>
