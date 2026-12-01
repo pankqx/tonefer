@@ -1,0 +1,64 @@
+installed exe: C:\Program Files\Tonefer\Tonefer.exe
+server ok: True
+
+Rule Name:                            Tonefer
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            In
+Profiles:                             Private,Public
+Grouping:                             
+LocalIP:                              Any
+RemoteIP:                             Any
+Protocol:                             Any
+Edge traversal:                       No
+Action:                               Allow
+Ok.
+
+
+Name      Id
+----      --
+msedge   824
+msedge  1764
+msedge  2680
+msedge  3588
+msedge  5588
+msedge  6008
+msedge  6012
+msedge  6536
+msedge  7240
+msedge  8728
+msedge  9468
+msedge  9648
+msedge  9812
+msedge  9824
+msedge  9848
+Tonefer 2448
+
+
+
+  TCP    0.0.0.0:8765           0.0.0.0:0              LISTENING       2448
+  TCP    127.0.0.1:8765         127.0.0.1:51018        ESTABLISHED     2448
+  TCP    127.0.0.1:8765         127.0.0.1:53193        ESTABLISHED     2448
+  TCP    127.0.0.1:8765         127.0.0.1:57585        ESTABLISHED     2448
+  TCP    127.0.0.1:8765         127.0.0.1:57852        ESTABLISHED     2448
+  TCP    127.0.0.1:8765         127.0.0.1:61278        ESTABLISHED     2448
+  TCP    127.0.0.1:8765         127.0.0.1:63981        ESTABLISHED     2448
+  TCP    127.0.0.1:8765         127.0.0.1:64940        ESTABLISHED     2448
+  TCP    127.0.0.1:51018        127.0.0.1:8765         ESTABLISHED     9812
+  TCP    127.0.0.1:53193        127.0.0.1:8765         ESTABLISHED     9812
+  TCP    127.0.0.1:57585        127.0.0.1:8765         ESTABLISHED     9812
+  TCP    127.0.0.1:57852        127.0.0.1:8765         ESTABLISHED     9812
+  TCP    127.0.0.1:61278        127.0.0.1:8765         ESTABLISHED     9812
+  TCP    127.0.0.1:63862        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:63981        127.0.0.1:8765         ESTABLISHED     9812
+  TCP    127.0.0.1:64940        127.0.0.1:8765         ESTABLISHED     9812
+
+
+Name
+----
+_internal
+Tonefer.exe
+unins000.dat
+unins000.exe
+
+
