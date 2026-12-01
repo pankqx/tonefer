@@ -3,6 +3,15 @@ name: Release
 on:
   push:
     branches: [main]
+    # The website, docs and Markdown don't change the apps, so they don't need a new release.
+    # (A push that also touches app code still releases.)
+    paths-ignore:
+      - "site/**"
+      - "docs/**"
+      - "**.md"
+      - "LICENSE"
+      - ".github/workflows/pages.yml"
+      - "scripts/build-site.sh"
   workflow_dispatch:
 
 permissions:
