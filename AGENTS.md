@@ -1,0 +1,123 @@
+# AGENTS.md: working on Tonefer
+
+This file is for anyone changing this repository, people and AI coding agents alike. Read it before you touch anything. The user-facing docs are [README.md](README.md) and [GUIDE.md](GUIDE.md); the wire format is [docs/PROTOCOL.md](docs/PROTOCOL.md).
+
+Tonefer moves notes, photos, files and folders between a phone and a laptop over the phone's hotspot, a USB cable or shared Wi-Fi. Everything is end-to-end encrypted with a key shared once by QR code. There is no server, no account and no cloud.
+
+## Ground rules
+
+- **Ownership.** Tonefer is proprietary software, developed and owned by **K S Pankaj** (see [LICENSE](LICENSE)). Keep the "Developed and owned by K S Pankaj" credit in the README, the apps and the website ("Built by K S Pankaj").
+- **Commit identity.** Every commit is authored as `pankqx <pankqx@gmail.com>`. Don't add `Co-Authored-By`, "Generated with" or any other AI attribution lines to commits, PRs or files.
+  ```bash
+  git config user.name pankqx && git config user.email pankqx@gmail.com
+  ```
+- **Small commits, straight to `main`.** One logical change per commit, with a plain message that says what changed ("Website: …", "Guide: …", "CI: …").
+- **Private by design.** No analytics, telemetry, trackers, accounts or third-party servers, in the apps or on the website. The only network call the laptop app makes to the internet is the update check (`update.py`).
+- **Offline assets.** The app ships its own fonts and libraries (`web/static/`). Never load anything from a CDN.
+- **Don't break the phone.** The Android app ([pankqx/tonefer-android](https://github.com/pankqx/tonefer-android)) speaks the protocol in `docs/PROTOCOL.md`. Any change to routes, keys, sealing, chunking or events must stay backwards compatible, or ship in both repos together with `PROTOCOL.md` updated in the same change.
+
+## Repo map
+
+| Path | What it is |
+|---|---|
+| `server.py` | The laptop app: aiohttp server, pairing, encryption, history, all routes (`/api/*` for phones, `/desk/*` for the laptop view) |
+| `transfer.py` | Protocol v2: chunked uploads/downloads of any size, streaming ZIP64 for folders |
+| `netinfo.py` | Picks addresses, reads the Wi-Fi name, detects the firewall; `./run.sh doctor` |
+| `gallery.py` | The Gallery tab: scans folders, reads photo dates, thumbnails, trash |
+| `update.py` | One-click updates from GitHub Releases |
+| `web/desk/`, `web/phone/`, `web/static/` | Laptop and phone interfaces (plain HTML/JS, tweetnacl, IBM Plex Mono) |
+| `desktop/tonefer_app.py` | Ubuntu app window (GTK + WebKit) |
+| `desktop/tonefer_win.py` | Windows app (tray icon + window) |
+| `packaging/` | `.deb` builder and the Windows installer (Inno Setup) |
+| `scripts/` | Ubuntu install/uninstall/launcher, the website build, the three.js bundle entry |
+| `site/` | The website, published at https://pankqx.github.io/tonefer/ |
+| `docs/` | Protocol, screenshots (used by the README and the website), README banner |
+| `.github/workflows/release.yml` | Builds, installs, tests and publishes the Ubuntu and Windows apps |
+| `.github/workflows/pages.yml` | Builds and deploys the website |
+
+## Run it
+
+```bash
+./run.sh            # first run creates .venv and installs requirements.txt; opens the laptop view
+./run.sh doctor     # addresses, network, firewall: start here when a phone can't connect
+```
+
+The laptop view is at http://127.0.0.1:8765/desk. Settings come from environment variables: `TONEFER_PORT` (8765), `TONEFER_FILES` (`~/Tonefer`), `TONEFER_HOME` (`~/.tonefer`, holds `pairing.key`, history, thumbnails).
+
+## How it works in one minute
+
+1. The laptop makes a 32-byte key and shows it in a QR link's `#fragment` (`http://<ip>:8765/#k=<key>`). Browsers never send the fragment anywhere.
+2. Every body and WebSocket frame is NaCl `secretbox` (XSalsa20-Poly1305): `seal = nonce || box`. The token in `X-Tonefer-Token` only gates access; the key is the security.
+3. Small items go as one sealed body (v1). Big files and folders go as sealed 4 MB chunks that carry their transfer id, index and a last-chunk flag, so they can't be swapped, replayed or cut short, and they resume after a dropout (v2).
+4. The laptop view is served on `127.0.0.1` only, with a `Host` check against DNS rebinding.
+
+## Releases and CI
+
+- `VERSION` is the app version. The release workflow tags `v<VERSION>`, and the in-app updater compares against it. **Bump `VERSION` whenever a change should reach users**; pushing app changes without a bump rebuilds the same release, and nobody gets prompted to update.
+- `release.yml` runs on pushes to `main` that touch app files. It builds the `.deb` and `ToneferSetup.exe`, installs both like a user would, checks the server answers, then publishes the release with stable file names (`releases/latest/download/tonefer.deb`, `ToneferSetup.exe`, `Tonefer-portable.zip`). Screenshots and logs from each run are force-pushed to the `ci-output` and `ci-output-windows` branches.
+- Pushes that only touch `site/`, `docs/`, Markdown, `LICENSE` or the website scripts skip the release (see `paths-ignore`).
+- If you rename a release asset, update the links in `README.md`, `GUIDE.md`, `site/index.html` and `site/js/main.js`.
+
+## Website (`site/`)
+
+Plain HTML, CSS and JavaScript with no framework and no build step beyond copying files. It's deployed by `.github/workflows/pages.yml` on every push to `main` that touches `site/`, `docs/screenshots/`, `VERSION` or the build script. Pages is set to deploy from GitHub Actions.
+
+```bash
+./scripts/build-site.sh && python3 -m http.server -d _site 8000   # then open http://localhost:8000
+```
+
+`build-site.sh` copies `site/` to `_site/`, copies `docs/screenshots/*.png` to `_site/screens/` (so the app screenshots live in one place) and stamps `VERSION` into every `data-version` element.
+
+| File | Role |
+|---|---|
+| `index.html` | All copy and structure. Story chapters are absolutely positioned overlays with `data-range="start,end"` in scroll progress (0–1). |
+| `css/site.css` | Design tokens at the top; responsive rules and `prefers-reduced-motion` at the bottom |
+| `js/main.js` | Loader, OS detection for the download buttons, decrypting text, reveals, the pinned screenshot strip; loads the 3D story only if WebGL2 works, otherwise adds `.no-gl` (a still fallback) |
+| `js/story.js` | The three.js scene. All motion comes from keyframes in `buildKeys()` keyed by scroll progress `p`; transfers are scheduled in `SEND`. **If you move a beat, move the matching `data-range` / `data-chapter` in `index.html` too.** |
+| `js/screens.js` | Draws the app's real dark-theme UI onto canvases used as the 3D screens' textures (QR code points at the website) |
+| `vendor/three.module.js` | three.js r187, trimmed to the classes the site uses |
+| `img/og.png` | 1200×630 social preview (LinkedIn, WhatsApp, X) |
+
+Rebuild the trimmed three.js after using a new `THREE.*` class (add it to `scripts/three-entry.js` first):
+
+```bash
+npm i three@0.187.0 esbuild
+npx esbuild scripts/three-entry.js --bundle --format=esm --minify --legal-comments=none --outfile=site/vendor/three.module.js
+```
+
+Then put back the one-line MIT notice at the top of `site/vendor/three.module.js`.
+
+Performance and accessibility rules for the site:
+
+- The story renders only while it's on screen, and steps its pixel ratio down by itself when frames are slow. Keep per-frame work light: canvas textures are redrawn only when their state signature changes.
+- No post-processing pass. Glow comes from additive halo points, which keeps blacks deep and the bundle small.
+- `prefers-reduced-motion` turns off the idle spin, the packet halo around the hero phone, the loader animation and text scrambling; the story still follows the scroll.
+- Without WebGL2 the page shows real screenshots and readable chapters.
+- The site loads nothing from third parties. Keep it that way.
+
+## Design language
+
+Shared by the app and the website, so they feel like one product:
+
+- **Type:** IBM Plex Mono only (400, 500, 600), tight letter-spacing on headings.
+- **Colour:** teal `#279595` (app) / `#3ab7b1` (site, on black), coral `#fd6651`, sun `#fdd751`; ink `#ecebe7` on near-black `#0a0b0b` for the site. Teal means yours/connected, coral means incoming/attention, sun means the key.
+- **Shape:** square corners, 1px hairlines, boxy panels. No glassmorphism, no rounded-everything, no stock gradients (the footer wordmark is the one exception).
+- **Voice:** short, plain sentences. Say what it does, not how amazing it is. `GUIDE.md` is written for people who don't program: copy-paste commands, no jargon.
+
+## Keep in sync
+
+When behaviour changes, update every place that describes it in the same change:
+
+- `README.md`: feature table, install table, layout, roadmap
+- `GUIDE.md`: the step-by-step instructions (numbered sections; fix the contents list if you add one)
+- `docs/PROTOCOL.md`: anything on the wire
+- `site/index.html`: chapters, feature tiles, download cards
+- `web/desk/index.html`: the in-app Instructions tab
+
+## Before you push
+
+- [ ] Author is `pankqx <pankqx@gmail.com>`, no AI or co-author trailers
+- [ ] `./run.sh` starts and a phone still pairs and sends (or `./run.sh doctor` is clean)
+- [ ] `VERSION` bumped if users should get this change
+- [ ] Docs above updated
+- [ ] Website changes previewed with `./scripts/build-site.sh` on a desktop and a phone-sized window
