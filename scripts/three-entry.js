@@ -2,6 +2,7 @@
 export {
   ACESFilmicToneMapping,
   AdditiveBlending,
+  BackSide,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -33,6 +34,7 @@ export {
   ShaderMaterial,
   Shape,
   ShapeGeometry,
+  SphereGeometry,
   Vector3,
   WebGLRenderer,
 } from 'three';

@@ -1,11 +1,11 @@
-// Draws the Tonefer app UI (dark theme) onto canvases. The 3D phone and laptop use these
+// Draws the Tonefer app UI (its dark "Moss" theme) onto canvases. The 3D phone and laptop use these
 // canvases as their screen textures, so what you see on the devices is the real app layout.
 
 const C = {
-  bg: '#1b1a19', panel: '#232120', sunk: '#2c2a28', ink: '#e6e3de', muted: '#9b968f',
-  line: 'rgba(230,227,222,.10)', lineStrong: 'rgba(230,227,222,.26)',
-  teal: '#3aa9a6', tealSoft: 'rgba(58,169,166,.16)', mine: '#1f4f4d', mineInk: '#e6f1ef',
-  mineMuted: 'rgba(230,241,239,.62)', coral: '#f2765f', sun: '#e9c95a', qr: '#dcd9d3',
+  bg: '#0f1914', panel: '#15221b', sunk: '#1c2b23', ink: '#e5ede2', muted: '#93a596',
+  line: 'rgba(229,237,226,.10)', lineStrong: 'rgba(229,237,226,.24)',
+  accent: '#a7cfa9', accentSoft: 'rgba(167,207,169,.14)', mine: '#2c5a44', mineInk: '#eef6f0',
+  mineMuted: 'rgba(238,246,240,.66)', warm: '#e8a48c', glow: '#f2bb68', qr: '#dfe7dc',
 };
 const FONT = '"Plex Mono", ui-monospace, Menlo, monospace';
 const f = (px, w = 400) => `${w} ${px}px ${FONT}`;
@@ -39,12 +39,12 @@ export function drawArrows(ctx, x, y, s, color, width = 7) {
 }
 
 function logoDot(ctx, cx, cy, r) {
-  ctx.fillStyle = C.teal;
+  ctx.fillStyle = C.accent;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
   drawArrows(ctx, cx - r, cy - r, r * 2, C.bg, 9);
 }
 
-function drawQR(ctx, x, y, size, color = '#1b1a19') {
+function drawQR(ctx, x, y, size, color = '#0f1914') {
   const m = size / QR_N;
   ctx.fillStyle = color;
   for (let r = 0; r < QR_N; r++) {
@@ -62,19 +62,19 @@ function photo() {
   c.width = 640; c.height = 400;
   const x = c.getContext('2d');
   const sky = x.createLinearGradient(0, 0, 0, 400);
-  sky.addColorStop(0, '#1c2950'); sky.addColorStop(0.55, '#c9566a'); sky.addColorStop(0.78, '#fd8a51'); sky.addColorStop(1, '#fdd751');
+  sky.addColorStop(0, '#22433a'); sky.addColorStop(0.5, '#7d9a78'); sky.addColorStop(0.78, '#f2bb68'); sky.addColorStop(1, '#f7dba3');
   x.fillStyle = sky; x.fillRect(0, 0, 640, 400);
-  x.fillStyle = 'rgba(255,240,200,.9)';
-  x.beginPath(); x.arc(420, 250, 62, 0, Math.PI * 2); x.fill();
-  const hills = [['#1b4a52', 255, 0.9], ['#123840', 290, 1.4], ['#0b2328', 330, 2.1]];
+  x.fillStyle = 'rgba(255,246,222,.92)';
+  x.beginPath(); x.arc(420, 250, 58, 0, Math.PI * 2); x.fill();
+  const hills = [['#3e6a50', 255, 0.9], ['#25493a', 290, 1.4], ['#12291f', 330, 2.1]];
   hills.forEach(([col, base, k], i) => {
     x.fillStyle = col;
     x.beginPath(); x.moveTo(0, 400);
     for (let px = 0; px <= 640; px += 16) x.lineTo(px, base + Math.sin(px / (90 + i * 30) + i * 2) * 26 * k - Math.cos(px / 37 + i) * 6);
     x.lineTo(640, 400); x.closePath(); x.fill();
   });
-  for (let i = 0; i < 40; i++) {
-    x.fillStyle = `rgba(255,255,255,${Math.random() * 0.6})`;
+  for (let i = 0; i < 14; i++) {
+    x.fillStyle = `rgba(255,250,235,${Math.random() * 0.5})`;
     x.fillRect(Math.random() * 640, Math.random() * 150, 2, 2);
   }
   photoCache = c;
@@ -152,7 +152,7 @@ function bubble(ctx, item, x, y, maxW, s, side, mine, draw, progress) {
     ctx.fillStyle = mine ? 'rgba(230,241,239,.14)' : C.panel;
     rr(ctx, bx + pad, y + pad, 58 * s, 58 * s, 12 * s); ctx.fill();
     ctx.font = f(14 * s, 600);
-    ctx.fillStyle = mine ? C.mineInk : C.teal;
+    ctx.fillStyle = mine ? C.mineInk : C.accent;
     ctx.textAlign = 'center';
     ctx.fillText(item.ext, bx + pad + 29 * s, y + pad + 34 * s);
     ctx.textAlign = 'left';
@@ -168,7 +168,7 @@ function bubble(ctx, item, x, y, maxW, s, side, mine, draw, progress) {
     const py = y + h - 22 * s;
     ctx.fillStyle = mine ? 'rgba(230,241,239,.18)' : C.line;
     ctx.fillRect(bx + pad, py, w - pad * 2, 4 * s);
-    ctx.fillStyle = mine ? C.mineInk : C.teal;
+    ctx.fillStyle = mine ? C.mineInk : C.accent;
     ctx.fillRect(bx + pad, py, (w - pad * 2) * progress, 4 * s);
     ctx.font = f(11 * s, 600);
     ctx.fillStyle = muted;
@@ -256,9 +256,9 @@ export class LaptopScreen extends Screen {
     ctx.strokeStyle = C.lineStrong; ctx.lineWidth = 1.5; rr(ctx, 348, 19, 172, 38, 19); ctx.stroke();
     ctx.fillStyle = C.ink; ctx.fillText('INSTRUCTIONS', 372, 43);
     const on = st.mode === 'chat' || st.scanned > 0.5;
-    ctx.strokeStyle = on ? C.teal : C.lineStrong;
+    ctx.strokeStyle = on ? C.accent : C.lineStrong;
     rr(ctx, 930, 19, 214, 38, 19); ctx.stroke();
-    ctx.fillStyle = on ? C.teal : C.coral;
+    ctx.fillStyle = on ? C.accent : C.warm;
     ctx.beginPath(); ctx.arc(952, 38, 5, 0, 7); ctx.fill();
     ctx.font = f(14); ctx.fillStyle = C.ink; ctx.fillText(on ? 'phone connected' : 'no phone yet', 968, 43);
     ctx.fillStyle = C.muted; ctx.fillText('12:42 AM', 1162, 43);
@@ -276,7 +276,7 @@ export class LaptopScreen extends Screen {
 
   pair(st) {
     const { ctx } = this;
-    this.panel(28, 78, 340, 694, 'PAIR A PHONE', C.coral);
+    this.panel(28, 78, 340, 694, 'PAIR A PHONE', C.warm);
     // QR on a light tile
     const qx = 52, qy = 150, qs = 292;
     ctx.fillStyle = C.qr; ctx.fillRect(qx, qy, qs, qs);
@@ -286,38 +286,38 @@ export class LaptopScreen extends Screen {
     if (st.scan > 0 && st.scanned < 1) {
       const ly = qy + 10 + (qs - 20) * st.scan;
       const g = ctx.createLinearGradient(0, ly - 40, 0, ly + 4);
-      g.addColorStop(0, 'rgba(58,169,166,0)'); g.addColorStop(1, 'rgba(58,169,166,.55)');
+      g.addColorStop(0, 'rgba(167,207,169,0)'); g.addColorStop(1, 'rgba(167,207,169,.5)');
       ctx.fillStyle = g; ctx.fillRect(qx, ly - 40, qs, 44);
-      ctx.fillStyle = C.teal; ctx.fillRect(qx - 6, ly, qs + 12, 3);
+      ctx.fillStyle = C.accent; ctx.fillRect(qx - 6, ly, qs + 12, 3);
     }
     if (st.scanned > 0) {
       const e = easeOut(st.scanned);
-      ctx.fillStyle = `rgba(58,169,166,${0.92 * e})`;
+      ctx.fillStyle = `rgba(167,207,169,${0.92 * e})`;
       ctx.beginPath(); ctx.arc(qx + qs / 2, qy + qs / 2, 54 * e, 0, 7); ctx.fill();
       ctx.strokeStyle = C.bg; ctx.lineWidth = 9; ctx.lineCap = 'square';
       ctx.beginPath(); ctx.moveTo(qx + qs / 2 - 22, qy + qs / 2 + 2); ctx.lineTo(qx + qs / 2 - 6, qy + qs / 2 + 18); ctx.lineTo(qx + qs / 2 + 24, qy + qs / 2 - 14);
       ctx.globalAlpha = e; ctx.stroke(); ctx.globalAlpha = 1;
     }
     ctx.font = f(15); ctx.fillStyle = C.muted; ctx.fillText('or type', 52, 476);
-    ctx.fillStyle = C.tealSoft; ctx.fillRect(122, 456, 160, 28);
+    ctx.fillStyle = C.accentSoft; ctx.fillRect(122, 456, 160, 28);
     ctx.fillStyle = C.ink; ctx.fillText('10.42.0.15:8765', 130, 476);
     const steps = [['Phone hotspot on', 'Settings → Hotspot.'], ['Laptop joined it', 'Picks your hotspot by itself.'], ['Scan with the phone', 'The key rides in the #fragment.']];
     steps.forEach(([a, b], i) => {
       const y = 516 + i * 84;
       ctx.fillStyle = C.line; ctx.fillRect(52, y - 12, 292, 1.5);
       const done = i < 2 || st.scanned > 0.5;
-      ctx.strokeStyle = done ? C.teal : C.lineStrong; ctx.lineWidth = 2; ctx.strokeRect(52, y + 6, 20, 20);
-      if (done) { ctx.fillStyle = C.teal; ctx.fillRect(56, y + 10, 12, 12); }
+      ctx.strokeStyle = done ? C.accent : C.lineStrong; ctx.lineWidth = 2; ctx.strokeRect(52, y + 6, 20, 20);
+      if (done) { ctx.fillStyle = C.accent; ctx.fillRect(56, y + 10, 12, 12); }
       ctx.font = f(16); ctx.fillStyle = C.ink; ctx.fillText(a, 86, y + 22);
       ctx.font = f(14); ctx.fillStyle = C.muted; ctx.fillText(b, 86, y + 46);
     });
     this.panel(388, 78, 864, 694);
     // empty state, like the app
-    ctx.fillStyle = C.teal; ctx.fillRect(764, 270, 112, 56);
-    ctx.fillStyle = C.coral; ctx.fillRect(854, 280, 26, 26);
+    ctx.fillStyle = C.accent; ctx.fillRect(764, 270, 112, 56);
+    ctx.fillStyle = C.warm; ctx.fillRect(854, 280, 26, 26);
     ctx.font = f(22, 600); ctx.fillStyle = C.ink; ctx.textAlign = 'center';
     ctx.fillText(st.scanned > 0.5 ? 'Phone connected.' : 'No transfers yet', 820, 376);
-    ctx.fillStyle = C.coral; ctx.fillRect(808, 392, 24, 3);
+    ctx.fillStyle = C.warm; ctx.fillRect(808, 392, 24, 3);
     ctx.font = f(16); ctx.fillStyle = C.muted;
     ctx.fillText(st.scanned > 0.5 ? 'Anything you send shows up there instantly.' : 'Send a note or drop a photo. It lands on', 820, 426);
     if (st.scanned <= 0.5) ctx.fillText('your phone right away.', 820, 450);
@@ -327,7 +327,7 @@ export class LaptopScreen extends Screen {
 
   input(x, y, w) {
     const { ctx } = this;
-    ctx.strokeStyle = C.teal; ctx.lineWidth = 1.5; rr(ctx, x, y, w, 58, 29); ctx.stroke();
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 1.5; rr(ctx, x, y, w, 58, 29); ctx.stroke();
     ctx.fillStyle = C.sunk; ctx.beginPath(); ctx.arc(x + 30, y + 29, 20, 0, 7); ctx.fill();
     ctx.fillStyle = C.ink; ctx.fillRect(x + 22, y + 28, 16, 2); ctx.fillRect(x + 29, y + 21, 2, 16);
     ctx.font = f(17); ctx.fillStyle = C.muted; ctx.fillText('Type a note for your phone…', x + 64, y + 35);
@@ -338,17 +338,17 @@ export class LaptopScreen extends Screen {
 
   chat(st) {
     const { ctx } = this;
-    this.panel(28, 78, 340, 250, 'CONNECTION', C.coral);
+    this.panel(28, 78, 340, 250, 'CONNECTION', C.warm);
     // phone ⇄ laptop glyph
     ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
     rr(ctx, 52, 150, 22, 38, 4); ctx.stroke();
     ctx.strokeRect(108, 152, 46, 30); ctx.beginPath(); ctx.moveTo(100, 188); ctx.lineTo(162, 188); ctx.stroke();
-    drawArrows(ctx, 76, 152, 30, C.teal, 10);
+    drawArrows(ctx, 76, 152, 30, C.accent, 10);
     ctx.font = f(27, 600); ctx.fillStyle = C.ink; ctx.fillText('Phone connected.', 52, 236);
     ctx.font = f(15); ctx.fillStyle = C.muted;
     ctx.fillText('Anything you send shows up', 52, 268); ctx.fillText('there instantly.', 52, 292);
 
-    this.panel(28, 344, 340, 428, 'TRANSFER SPEED', C.teal);
+    this.panel(28, 344, 340, 428, 'TRANSFER SPEED', C.accent);
     const cx = 198, cy = 580, R = 118;
     const a0 = Math.PI * 0.8, a1 = Math.PI * 2.2;
     ctx.lineCap = 'round';
@@ -356,7 +356,7 @@ export class LaptopScreen extends Screen {
     ctx.beginPath(); ctx.arc(cx, cy, R, a0, a1); ctx.stroke();
     const frac = clamp(Math.log10(1 + st.speed) / 2);
     const an = a0 + (a1 - a0) * frac;
-    ctx.strokeStyle = C.coral; ctx.lineWidth = 4;
+    ctx.strokeStyle = C.warm; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.arc(cx, cy, R - 22, a0, an); ctx.stroke();
     ctx.fillStyle = C.ink; ctx.beginPath(); ctx.arc(cx + Math.cos(an) * (R - 22), cy + Math.sin(an) * (R - 22), 8, 0, 7); ctx.fill();
     ctx.lineCap = 'butt';
@@ -373,7 +373,7 @@ export class LaptopScreen extends Screen {
     ctx.textAlign = 'left';
 
     this.panel(388, 78, 864, 694);
-    ctx.fillStyle = C.coral; ctx.fillRect(408, 100, 9, 9);
+    ctx.fillStyle = C.warm; ctx.fillRect(408, 100, 9, 9);
     ctx.strokeStyle = C.lineStrong; ctx.lineWidth = 1.5; rr(ctx, 430, 90, 120, 30, 15); ctx.stroke();
     ctx.font = f(13, 500); ctx.fillStyle = C.ink; ctx.fillText('TRANSFERS', 450, 110);
     ctx.fillStyle = C.muted; ctx.fillText('INSTRUCTIONS', 572, 110);
@@ -382,8 +382,8 @@ export class LaptopScreen extends Screen {
     ctx.save();
     ctx.beginPath(); ctx.rect(388, 130, 864, 548); ctx.clip();
     if (!st.items.length) {
-      ctx.fillStyle = C.teal; ctx.fillRect(764, 300, 112, 56);
-      ctx.fillStyle = C.coral; ctx.fillRect(854, 310, 26, 26);
+      ctx.fillStyle = C.accent; ctx.fillRect(764, 300, 112, 56);
+      ctx.fillStyle = C.warm; ctx.fillRect(854, 310, 26, 26);
       ctx.font = f(22, 600); ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.fillText('No transfers yet', 820, 406);
       ctx.font = f(16); ctx.fillStyle = C.muted; ctx.fillText('Drop anything here. It lands on your phone.', 820, 446);
       ctx.textAlign = 'left';
@@ -392,10 +392,10 @@ export class LaptopScreen extends Screen {
     }
     if (st.ripple > 0 && st.ripple < 1) {
       const e = easeOut(st.ripple);
-      ctx.strokeStyle = `rgba(58,169,166,${1 - st.ripple})`;
+      ctx.strokeStyle = `rgba(167,207,169,${1 - st.ripple})`;
       ctx.lineWidth = 6;
       ctx.beginPath(); ctx.arc(820, 420, 40 + e * 520, 0, 7); ctx.stroke();
-      ctx.fillStyle = `rgba(58,169,166,${0.18 * (1 - st.ripple)})`;
+      ctx.fillStyle = `rgba(167,207,169,${0.16 * (1 - st.ripple)})`;
       ctx.fillRect(388, 130, 864, 548);
     }
     ctx.restore();
@@ -447,7 +447,7 @@ export class PhoneScreen extends Screen {
     ctx.strokeStyle = C.ink; ctx.lineWidth = 3;
     rr(ctx, x + 36, y + 96, 24, 42, 5); ctx.stroke();
     ctx.strokeRect(x + 96, y + 98, 48, 32); ctx.beginPath(); ctx.moveTo(x + 86, y + 138); ctx.lineTo(x + 154, y + 138); ctx.stroke();
-    drawArrows(ctx, x + 58, y + 98, 36, C.teal, 10);
+    drawArrows(ctx, x + 58, y + 98, 36, C.accent, 10);
     ctx.font = f(46, 600); ctx.fillStyle = C.ink; ctx.fillText('Hello, phone.', x + 36, y + 222);
     ctx.font = f(20); ctx.fillStyle = C.muted;
     ['Scan the code on your laptop', 'screen once. After that, notes', 'and photos move instantly.'].forEach((l, i) => ctx.fillText(l, x + 36, y + 270 + i * 32));
@@ -469,26 +469,26 @@ export class PhoneScreen extends Screen {
     const { ctx } = this;
     // camera viewfinder looking at the laptop's pairing code
     const g = ctx.createRadialGradient(300, 600, 80, 300, 640, 760);
-    g.addColorStop(0, '#2a2927'); g.addColorStop(1, '#070707');
+    g.addColorStop(0, '#24302a'); g.addColorStop(1, '#060a08');
     ctx.fillStyle = g; ctx.fillRect(0, 0, 600, 1268);
     ctx.save();
     ctx.translate(300, 620); ctx.rotate(-0.05);
-    ctx.fillStyle = 'rgba(27,26,25,.95)'; ctx.fillRect(-270, -230, 540, 430);
+    ctx.fillStyle = 'rgba(15,25,20,.95)'; ctx.fillRect(-270, -230, 540, 430);
     ctx.fillStyle = C.qr; ctx.fillRect(-150, -150, 300, 300);
     ctx.globalAlpha = 1 - st.scanned * 0.7;
     drawQR(ctx, -132, -132, 264);
     ctx.restore();
     const bx = 110, by = 430, bs = 380, L = 54;
-    ctx.strokeStyle = st.scanned > 0 ? C.teal : '#fff'; ctx.lineWidth = 7; ctx.lineCap = 'square';
+    ctx.strokeStyle = st.scanned > 0 ? C.accent : '#fff'; ctx.lineWidth = 7; ctx.lineCap = 'square';
     [[bx, by, 1, 1], [bx + bs, by, -1, 1], [bx, by + bs, 1, -1], [bx + bs, by + bs, -1, -1]].forEach(([x, y, dx, dy]) => {
       ctx.beginPath(); ctx.moveTo(x, y + dy * L); ctx.lineTo(x, y); ctx.lineTo(x + dx * L, y); ctx.stroke();
     });
     if (st.scanned < 1) {
       const ly = by + bs * st.scan;
       const lg = ctx.createLinearGradient(0, ly - 60, 0, ly);
-      lg.addColorStop(0, 'rgba(58,169,166,0)'); lg.addColorStop(1, 'rgba(58,169,166,.5)');
+      lg.addColorStop(0, 'rgba(167,207,169,0)'); lg.addColorStop(1, 'rgba(167,207,169,.45)');
       ctx.fillStyle = lg; ctx.fillRect(bx + 10, ly - 60, bs - 20, 60);
-      ctx.fillStyle = C.teal; ctx.fillRect(bx + 10, ly - 2, bs - 20, 4);
+      ctx.fillStyle = C.accent; ctx.fillRect(bx + 10, ly - 2, bs - 20, 4);
     }
     ctx.font = f(30, 600); ctx.fillStyle = '#fff'; ctx.textAlign = 'center';
     ctx.fillText('Scan pairing code', 300, 220);
@@ -496,7 +496,7 @@ export class PhoneScreen extends Screen {
     ctx.fillText('Point at the code on your laptop', 300, 260);
     if (st.scanned > 0) {
       const e = easeOut(st.scanned);
-      ctx.fillStyle = `rgba(58,169,166,${0.94 * e})`;
+      ctx.fillStyle = `rgba(167,207,169,${0.94 * e})`;
       rr(ctx, 70, 960, 460, 150, 20); ctx.fill();
       ctx.font = f(30, 600); ctx.fillStyle = C.bg; ctx.fillText('Paired', 300, 1024);
       ctx.font = f(18, 500); ctx.fillText('256-bit key received · never uploaded', 300, 1066);
@@ -508,8 +508,8 @@ export class PhoneScreen extends Screen {
     const { ctx } = this;
     logoDot(ctx, 62, 102, 28);
     ctx.font = f(30, 600); ctx.fillStyle = C.ink; ctx.fillText('tonefer', 104, 112);
-    ctx.strokeStyle = C.teal; ctx.lineWidth = 2; rr(ctx, 380, 74, 126, 56, 28); ctx.stroke();
-    ctx.fillStyle = C.teal; ctx.beginPath(); ctx.arc(408, 102, 7, 0, 7); ctx.fill();
+    ctx.strokeStyle = C.accent; ctx.lineWidth = 2; rr(ctx, 380, 74, 126, 56, 28); ctx.stroke();
+    ctx.fillStyle = C.accent; ctx.beginPath(); ctx.arc(408, 102, 7, 0, 7); ctx.fill();
     ctx.font = f(20); ctx.fillStyle = C.ink; ctx.fillText('laptop', 424, 109);
     ctx.fillStyle = C.sunk; ctx.beginPath(); ctx.arc(546, 102, 28, 0, 7); ctx.fill();
     ctx.font = f(22, 600); ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.fillText('?', 546, 110); ctx.textAlign = 'left';
@@ -517,8 +517,8 @@ export class PhoneScreen extends Screen {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, 152, 600, 980); ctx.clip();
     if (!st.items.length) {
-      ctx.fillStyle = C.teal; ctx.fillRect(244, 520, 112, 56);
-      ctx.fillStyle = C.coral; ctx.fillRect(334, 530, 26, 26);
+      ctx.fillStyle = C.accent; ctx.fillRect(244, 520, 112, 56);
+      ctx.fillStyle = C.warm; ctx.fillRect(334, 530, 26, 26);
       ctx.font = f(28, 600); ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.fillText('Connected.', 300, 640);
       ctx.font = f(19); ctx.fillStyle = C.muted; ctx.fillText('Share anything. It lands', 300, 690); ctx.fillText('on your laptop.', 300, 720);
       ctx.textAlign = 'left';
@@ -541,10 +541,10 @@ export function keyboardCanvas() {
   const c = document.createElement('canvas');
   c.width = 1500; c.height = 1000;
   const x = c.getContext('2d');
-  x.fillStyle = '#26282a'; x.fillRect(0, 0, 1500, 1000);
+  x.fillStyle = '#222925'; x.fillRect(0, 0, 1500, 1000);
   const rows = [14, 14, 13, 12, 11];
   const kw = 84, gap = 12, startY = 70;
-  x.fillStyle = '#0d0e0f';
+  x.fillStyle = '#0b0f0d';
   // function row
   for (let i = 0; i < 14; i++) { rr(x, 60 + i * (kw + gap) * 0.985, 28, kw, 34, 6); x.fill(); }
   rows.forEach((n, r) => {
@@ -557,11 +557,11 @@ export function keyboardCanvas() {
   [[60, 110], [182, 110], [304, 120], [436, 560], [1008, 120], [1140, 110], [1262, 178]].forEach(([px, w]) => { rr(x, px, sy, w, kw * 0.9, 8); x.fill(); });
   // trackpad
   x.strokeStyle = 'rgba(255,255,255,.07)'; x.lineWidth = 3;
-  x.fillStyle = '#2b2d30'; rr(x, 470, 640, 560, 330, 18); x.fill(); x.stroke();
+  x.fillStyle = '#272f2a'; rr(x, 470, 640, 560, 330, 18); x.fill(); x.stroke();
   return c;
 }
 
-export function logoCanvas(color = '#3aa9a6') {
+export function logoCanvas(color = '#a7cfa9') {
   const c = document.createElement('canvas');
   c.width = c.height = 256;
   const x = c.getContext('2d');

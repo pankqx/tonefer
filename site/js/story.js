@@ -1,4 +1,4 @@
-// The 3D scroll story: a phone turns, pairs with a laptop, streams encrypted packets to it,
+// The 3D scroll story (colours: "Moss", a forest at night): a phone turns, pairs with a laptop, streams encrypted packets to it,
 // then slides straight into its screen. Everything is driven by how far you've scrolled
 // through <section class="story">, from p = 0 (top) to p = 1 (end).
 
@@ -66,35 +66,35 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   await Promise.all(['400', '500', '600'].map((w) => document.fonts.load(`${w} 20px "Plex Mono"`))).catch(() => {});
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setClearColor(0x0a0b0b, 1);
+  renderer.setClearColor(0x0b1511, 1);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0x0a0b0b, 9, 22);
+  scene.fog = new THREE.Fog(0x16291f, 9, 22);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new THREE.RoomEnvironment(), 0.04).texture;
 
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80);
 
   // ---------------------------------------------------------------- light
-  scene.add(new THREE.HemisphereLight(0x9fd8d4, 0x0a0b0b, 0.35));
-  const key = new THREE.DirectionalLight(0xffffff, 1.0); key.position.set(2, 5, 4);
-  const rimTeal = new THREE.DirectionalLight(0x3ab7b1, 3.2); rimTeal.position.set(-5, 2.5, -4);
-  const rimCoral = new THREE.DirectionalLight(0xfd6651, 2.4); rimCoral.position.set(5, 1.5, -3);
-  scene.add(key, rimTeal, rimCoral);
+  scene.add(new THREE.HemisphereLight(0xbfe0c4, 0x0b1511, 0.38));
+  const key = new THREE.DirectionalLight(0xe9f0e5, 1.0); key.position.set(2, 5, 4);       // moonlight
+  const rimSage = new THREE.DirectionalLight(0x8fc79a, 2.8); rimSage.position.set(-5, 2.5, -4);
+  const rimLantern = new THREE.DirectionalLight(0xf2bb68, 2.2); rimLantern.position.set(5, 1.5, -3);
+  scene.add(key, rimSage, rimLantern);
 
-  const metal = new THREE.MeshPhysicalMaterial({ color: 0x2b2e31, metalness: 0.9, roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.4 });
-  const phoneMetal = new THREE.MeshPhysicalMaterial({ color: 0x15181a, metalness: 0.6, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3 });
+  const metal = new THREE.MeshPhysicalMaterial({ color: 0x2a302c, metalness: 0.9, roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.4 });
+  const phoneMetal = new THREE.MeshPhysicalMaterial({ color: 0x141b17, metalness: 0.6, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3 });
   const glass = new THREE.MeshPhysicalMaterial({ color: 0x050607, metalness: 0, roughness: 0.06, clearcoat: 1 });
-  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x070809, roughness: 0.5, metalness: 0 });
+  const bezelMat = new THREE.MeshStandardMaterial({ color: 0x060a08, roughness: 0.5, metalness: 0 });
   // How much each surface reflects the studio around it.
   [[metal, 0.5], [phoneMetal, 0.12], [glass, 0.3]].forEach(([m, k]) => { m.envMap = env; m.envMapIntensity = k; });
 
   const laptopScreen = new LaptopScreen(THREE);
   const phoneScreen = new PhoneScreen(THREE);
-  const logoTex = new THREE.CanvasTexture(logoCanvas());
+  const logoTex = new THREE.CanvasTexture(logoCanvas('#a7cfa9'));
   logoTex.colorSpace = THREE.SRGBColorSpace;
 
   // ---------------------------------------------------------------- laptop
@@ -118,9 +118,9 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   const lidLogo = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), new THREE.MeshBasicMaterial({ map: logoTex, transparent: true, toneMapped: false, depthWrite: false }));
   lidLogo.position.set(0, 1.05, -0.0362);
   lidLogo.rotation.y = Math.PI;
-  const screenLight = new THREE.PointLight(0x8fdcd6, 0, 4.5, 2);
+  const screenLight = new THREE.PointLight(0xbfe0c4, 0, 4.5, 2);
   screenLight.position.set(0, 1.0, 0.9);
-  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 2.2, 2.1), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending }));
+  const ripple = new THREE.Mesh(new THREE.RingGeometry(0.96, 1, 96), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 1.6, 0.95), transparent: true, opacity: 0, toneMapped: false, depthWrite: false, blending: THREE.AdditiveBlending }));
   ripple.position.set(0, 1.08, 0.045);
   hinge.add(lid, bezel, screen, lidLogo, screenLight, ripple);
   laptop.add(base, deck, hinge);
@@ -155,11 +155,41 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   phone.add(body, front, pScreen, bump, backLogo, btn);
   scene.add(phone);
 
+
+  // ---------------------------------------------------------------- sky (a dome that always meets the floor at the horizon)
+  const skyMat = new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, toneMapped: false, fog: false,
+    vertexShader: 'varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; vec4 p = projectionMatrix * viewMatrix * w; gl_Position = p.xyww; }',
+    fragmentShader: `varying vec3 vDir;
+      void main(){
+        vec3 d = normalize(vDir);
+        float h = d.y;
+        vec3 top = vec3(0.035, 0.07, 0.056);       // #091211
+        vec3 high = vec3(0.055, 0.11, 0.086);      // #0e1c16
+        vec3 mist = vec3(0.08, 0.16, 0.125);       // #142920
+        vec3 ground = vec3(0.045, 0.085, 0.066);   // #0b1611
+        vec3 c = mix(mist, high, smoothstep(0.0, 0.14, h));
+        c = mix(c, top, smoothstep(0.14, 0.6, h));
+        c = mix(c, ground, smoothstep(0.0, -0.1, h));
+        c += vec3(0.95, 0.64, 0.32) * exp(-abs(h) * 42.0) * 0.2;   // a thin lantern glow along the horizon
+        // the moon: a soft pale disc with a wide halo
+        vec3 moon = normalize(vec3(0.07, 0.12, -0.99));
+        float m = max(dot(d, moon), 0.0);
+        c += vec3(0.6, 0.76, 0.62) * pow(m, 60.0) * 0.12;     // wide, soft moonlight
+        c += vec3(0.8, 0.88, 0.78) * pow(m, 1400.0) * 0.35;   // the halo right around it
+        c = mix(c, vec3(0.93, 0.96, 0.9), smoothstep(0.99966, 0.99976, m));
+        gl_FragColor = vec4(c, 1.0);
+      }`,
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), skyMat);
+  sky.renderOrder = -1;
+  scene.add(sky);
+
   // ---------------------------------------------------------------- floor, shadow, dust
   const floorY = -1.008;
   const gridMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false,
-    uniforms: { uColor: { value: new THREE.Color('#3aa9a6') }, uOpacity: { value: 0.0 }, uTime: { value: 0 } },
+    uniforms: { uColor: { value: new THREE.Color('#a7cfa9') }, uOpacity: { value: 0.0 }, uTime: { value: 0 } },
     vertexShader: 'varying vec2 vXZ; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vXZ = w.xz; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform vec3 uColor; uniform float uOpacity; uniform float uTime; varying vec2 vXZ;
       float grid(vec2 p, float s, float w){ vec2 q = p / s; vec2 g = abs(fract(q - 0.5) - 0.5) / (fwidth(q) * w); return 1.0 - min(min(g.x, g.y), 1.0); }
@@ -168,7 +198,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
         float fade = smoothstep(10.0, 1.2, d);
         float pulse = 0.5 + 0.5 * sin(d * 2.2 - uTime * 1.6);
         float g = grid(vXZ, 0.5, 1.0) * 0.45 + grid(vXZ, 2.5, 1.4) * 0.6;
-        gl_FragColor = vec4(uColor * (0.7 + pulse * 0.5), g * fade * uOpacity);
+        gl_FragColor = vec4(uColor * (0.75 + pulse * 0.25), g * fade * uOpacity);
       }`,
   });
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), gridMat);
@@ -194,13 +224,19 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   dustGeo.setAttribute('aSeed', new THREE.BufferAttribute(ds, 1));
   const dustMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uTeal: { value: new THREE.Color('#3aa9a6') }, uInk: { value: new THREE.Color('#ecebe7') } },
+    uniforms: { uTime: { value: 0 }, uPx: { value: 1 }, uSage: { value: new THREE.Color('#a7cfa9') }, uMoon: { value: new THREE.Color('#e9f0e5') }, uLantern: { value: new THREE.Color('#f2bb68') } },
     vertexShader: `attribute float aSeed; uniform float uTime; uniform float uPx; varying float vA; varying float vS;
-      void main(){ vec3 p = position; p.y = mod(p.y + uTime * (0.04 + aSeed * 0.08) + 6.0, 12.0) - 6.0; p.x += sin(uTime * 0.2 + aSeed * 40.0) * 0.2;
-        vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_PointSize = (1.0 + aSeed * 2.6) * uPx * (7.0 / -mv.z); gl_Position = projectionMatrix * mv;
-        vA = 0.18 + 0.5 * aSeed; vS = aSeed; }`,
-    fragmentShader: `uniform vec3 uTeal; uniform vec3 uInk; varying float vA; varying float vS;
-      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA; gl_FragColor = vec4(mix(uTeal, uInk, step(0.72, vS)), a); }`,
+      void main(){ vec3 p = position; float fly = step(0.9, aSeed);
+        p.y = mod(p.y + uTime * (0.03 + aSeed * 0.06) + 6.0, 12.0) - 6.0;
+        p.x += sin(uTime * (0.2 + fly * 0.5) + aSeed * 40.0) * (0.2 + fly * 0.35);
+        p.z += cos(uTime * 0.3 * fly + aSeed * 20.0) * 0.3 * fly;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = (1.0 + aSeed * 2.2 + fly * 3.0) * uPx * (7.0 / -mv.z); gl_Position = projectionMatrix * mv;
+        float twinkle = 0.55 + 0.45 * sin(uTime * (1.5 + aSeed * 3.0) + aSeed * 60.0);
+        vA = mix(0.14 + 0.42 * aSeed, 0.9 * twinkle, fly); vS = aSeed; }`,
+    fragmentShader: `uniform vec3 uSage; uniform vec3 uMoon; uniform vec3 uLantern; varying float vA; varying float vS;
+      void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.0, d) * vA;
+        vec3 c = vS > 0.9 ? uLantern : mix(uSage, uMoon, step(0.7, vS)); gl_FragColor = vec4(c, a); }`,
   });
   scene.add(new THREE.Points(dustGeo, dustMat));
 
@@ -216,7 +252,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     size: 0.03 + Math.random() * 0.035, spin: Math.random() * TAU, orbit: 0.62 + Math.random() * 0.4, tilt: (Math.random() - 0.5) * 1.2,
   }));
   const COL = {
-    teal: new THREE.Color(0.3, 1.9, 1.8), coral: new THREE.Color(2.4, 0.6, 0.45), sun: new THREE.Color(2.2, 1.8, 0.5),
+    sage: new THREE.Color(0.85, 1.45, 0.88), blossom: new THREE.Color(1.75, 0.8, 0.58), lantern: new THREE.Color(2.0, 1.15, 0.32),
   };
   // the "link": a dotted beam between the two screens
   const LINK = 90;
@@ -228,7 +264,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   linkGeo.setAttribute('aT', new THREE.BufferAttribute(lt, 1));
   const linkMat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending,
-    uniforms: { uTime: { value: 0 }, uI: { value: 0 }, uDir: { value: 1 }, uColor: { value: new THREE.Color(0.3, 1.6, 1.5) }, uPx: { value: 1 } },
+    uniforms: { uTime: { value: 0 }, uI: { value: 0 }, uDir: { value: 1 }, uColor: { value: new THREE.Color(0.7, 1.2, 0.72) }, uPx: { value: 1 } },
     vertexShader: 'attribute float aT; varying float vT; uniform float uPx; void main(){ vT = aT; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = 3.2 * uPx * (7.0 / -mv.z); gl_Position = projectionMatrix * mv; }',
     fragmentShader: `uniform float uTime; uniform float uI; uniform float uDir; uniform vec3 uColor; varying float vT;
       void main(){ float d = length(gl_PointCoord - 0.5); float dash = smoothstep(0.55, 0.0, abs(fract(vT * 9.0 - uTime * 1.4 * uDir) - 0.5) * 2.0);
@@ -252,7 +288,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   const halos = new THREE.Points(haloGeo, haloMat);
   halos.frustumCulled = false;
   scene.add(halos);
-  const GLOW = { teal: [0.23, 0.78, 0.74], coral: [0.99, 0.42, 0.33], sun: [0.99, 0.85, 0.36] };
+  const GLOW = { sage: [0.62, 0.8, 0.63], blossom: [0.9, 0.62, 0.52], lantern: [0.95, 0.7, 0.36] };
 
   // ---------------------------------------------------------------- post
   // Quality steps down by itself on slow machines: 2 = sharp, 1 = fewer pixels, 0 = fewest pixels.
@@ -513,7 +549,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     backLogo.material.color.setScalar(1.3 + Math.sin(time * 2.4) * 0.3);
 
     // floor + shadow
-    gridMat.uniforms.uOpacity.value = 0.28 + rise * 0.5;
+    gridMat.uniforms.uOpacity.value = 0.09 + rise * 0.13; // a very faint grid
     gridMat.uniforms.uTime.value = time;
     shadow.position.x = laptop.position.x;
     shadow.position.z = laptop.position.z + 0.05;
@@ -539,13 +575,13 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     for (let i = 0; i < N; i++) {
       const s = seeds[i];
       let inten = 0;
-      let col = COL.teal;
-      let glow = GLOW.teal;
+      let col = COL.sage;
+      let glow = GLOW.sage;
       let t;
       if (s.lane === 2) { // laptop → phone: the pairing key, or replies
         inten = Math.max(keyI, downI);
-        col = keyI > downI ? COL.sun : COL.coral;
-        glow = keyI > downI ? GLOW.sun : GLOW.coral;
+        col = keyI > downI ? COL.lantern : COL.blossom;
+        glow = keyI > downI ? GLOW.lantern : GLOW.blossom;
         t = 1 - ((time * flow + s.off) % 1);
       } else {
         inten = upI;
@@ -562,8 +598,8 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
         const a = time * 0.35 * (s.lane === 1 ? -1 : 1) + s.off * TAU;
         v.set(Math.cos(a) * s.orbit, Math.sin(a * 2) * 0.12 + Math.sin(a) * s.tilt * 0.7, Math.sin(a) * s.orbit * 0.8).add(phone.position);
         scale = s.size * 0.75 * idle;
-        col = s.lane === 0 ? COL.teal : s.lane === 1 ? COL.coral : COL.sun;
-        glow = s.lane === 0 ? GLOW.teal : s.lane === 1 ? GLOW.coral : GLOW.sun;
+        col = s.lane === 0 ? COL.sage : s.lane === 1 ? COL.blossom : COL.lantern;
+        glow = s.lane === 0 ? GLOW.sage : s.lane === 1 ? GLOW.blossom : GLOW.lantern;
       }
       e3.set(time * 1.3 + s.spin, time * 0.9 + s.spin, 0);
       q.setFromEuler(e3);
@@ -586,7 +622,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     linkMat.uniforms.uI.value = linkI;
     linkMat.uniforms.uTime.value = time;
     linkMat.uniforms.uDir.value = upI >= downI && upI >= keyI ? 1 : -1;
-    linkMat.uniforms.uColor.value.copy(keyI > 0.01 ? COL.sun : downI > upI ? COL.coral : COL.teal).multiplyScalar(0.7);
+    linkMat.uniforms.uColor.value.copy(keyI > 0.01 ? COL.lantern : downI > upI ? COL.blossom : COL.sage).multiplyScalar(0.7);
     if (linkI > 0.001) {
       for (let i = 0; i < LINK; i++) {
         bez(A, Cc, B, lt[i], v);
@@ -602,6 +638,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     if (!narrow && !reduced) { camPos.x += smx * 0.35; camPos.y -= smy * 0.18; }
     camera.position.copy(camPos);
     camera.lookAt(camTgt);
+    sky.position.copy(camPos);
 
     renderer.render(scene, camera);
     updateOverlays(p, dt, active, speed);
