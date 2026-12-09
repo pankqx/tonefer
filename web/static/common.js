@@ -193,7 +193,7 @@
     const ctx = c.getContext("2d");
     const css = getComputedStyle(document.documentElement);
     const v = (n) => css.getPropertyValue(n).trim();
-    const palette = [v("--teal"), v("--coral"), v("--sun")];
+    const palette = [v("--accent"), v("--warm"), v("--glow")];
     const base = v("--muted");
     let w = 0, h = 0;
     const fit = () => {

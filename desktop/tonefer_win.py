@@ -127,13 +127,13 @@ def set_autostart(on: bool) -> None:
 
 
 def tray_image():
-    """Teal circle with two arrows, drawn at runtime so no image files are needed."""
+    """Pine circle with two arrows, drawn at runtime so no image files are needed."""
     from PIL import Image, ImageDraw
     s = 64
     img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    d.ellipse((2, 2, s - 2, s - 2), fill=(39, 149, 149, 255))
-    c = (247, 246, 244, 255)
+    d.ellipse((2, 2, s - 2, s - 2), fill=(47, 107, 79, 255))
+    c = (242, 248, 242, 255)
     d.line((16, 24, 46, 24), fill=c, width=5)
     d.polygon([(40, 16), (50, 24), (40, 32)], fill=c)
     d.line((18, 40, 48, 40), fill=c, width=5)
