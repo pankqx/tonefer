@@ -8,10 +8,10 @@
 
 Developed and owned by **K S Pankaj**
 
-[![Website](https://img.shields.io/badge/website-pankqx.github.io%2Ftonefer-279595?style=flat-square)](https://pankqx.github.io/tonefer/)
-[![Latest release](https://img.shields.io/github/v/release/pankqx/tonefer?style=flat-square&color=fd6651&label=release)](https://github.com/pankqx/tonefer/releases/latest)
+[![Website](https://img.shields.io/badge/website-pankqx.github.io%2Ftonefer-2f6b4f?style=flat-square)](https://pankqx.github.io/tonefer/)
+[![Latest release](https://img.shields.io/github/v/release/pankqx/tonefer?style=flat-square&color=f2bb68&label=release)](https://github.com/pankqx/tonefer/releases/latest)
 [![Release build](https://img.shields.io/github/actions/workflow/status/pankqx/tonefer/release.yml?branch=main&style=flat-square&label=build)](https://github.com/pankqx/tonefer/actions/workflows/release.yml)
-[![Platforms](https://img.shields.io/badge/runs_on-Ubuntu%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20browser-232120?style=flat-square)](#install)
+[![Platforms](https://img.shields.io/badge/runs_on-Ubuntu%20%C2%B7%20Windows%20%C2%B7%20Android%20%C2%B7%20browser-15221b?style=flat-square)](#install)
 
 Notes, photos, files and whole folders move instantly over a phone hotspot or USB cable, end-to-end encrypted. No cloud, accounts or internet needed.
 

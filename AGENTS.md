@@ -74,8 +74,8 @@ Plain HTML, CSS and JavaScript with no framework and no build step beyond copyin
 | `index.html` | All copy and structure. Story chapters are absolutely positioned overlays with `data-range="start,end"` in scroll progress (0–1). |
 | `css/site.css` | Design tokens at the top; responsive rules and `prefers-reduced-motion` at the bottom |
 | `js/main.js` | Loader, OS detection for the download buttons, decrypting text, reveals, the pinned screenshot strip; loads the 3D story only if WebGL2 works, otherwise adds `.no-gl` (a still fallback) |
-| `js/story.js` | The three.js scene. All motion comes from keyframes in `buildKeys()` keyed by scroll progress `p`; transfers are scheduled in `SEND`. **If you move a beat, move the matching `data-range` / `data-chapter` in `index.html` too.** |
-| `js/screens.js` | Draws the app's real dark-theme UI onto canvases used as the 3D screens' textures (QR code points at the website) |
+| `js/story.js` | The three.js scene: a sky dome (night gradient, moon, horizon glow), a very faint grid floor, moonlit dust and a few firefly sparks. All motion comes from keyframes in `buildKeys()` keyed by scroll progress `p`; transfers are scheduled in `SEND`. **If you move a beat, move the matching `data-range` / `data-chapter` in `index.html` too.** |
+| `js/screens.js` | Draws the app's real dark-theme UI onto canvases used as the 3D screens' textures (QR code points at the website). Keep its `C` colours equal to the app's dark tokens in `web/static/tonefer.css`. |
 | `vendor/three.module.js` | three.js r187, trimmed to the classes the site uses |
 | `img/og.png` | 1200×630 social preview (LinkedIn, WhatsApp, X) |
 
@@ -101,8 +101,13 @@ Performance and accessibility rules for the site:
 Shared by the app and the website, so they feel like one product:
 
 - **Type:** IBM Plex Mono only (400, 500, 600), tight letter-spacing on headings.
-- **Colour:** teal `#279595` (app) / `#3ab7b1` (site, on black), coral `#fd6651`, sun `#fdd751`; ink `#ecebe7` on near-black `#0a0b0b` for the site. Teal means yours/connected, coral means incoming/attention, sun means the key.
-- **Shape:** square corners, 1px hairlines, boxy panels. No glassmorphism, no rounded-everything, no stock gradients (the footer wordmark is the one exception).
+- **Colour ("Moss").** A forest at night. All colours are tokens, never hard-coded in components.
+  - App, light: sage paper `#e9efe6`, panels `#f5f8f3`, pine ink `#16261e`; accent pine `#2f6b4f`, warm terracotta `#b0573e`, glow amber `#e3a646`.
+  - App, dark: forest night `#0f1914`, panels `#15221b`, moonlight ink `#e5ede2`; accent sage `#a7cfa9`, warm blossom `#e8a48c`, glow lantern `#f2bb68`.
+  - Website: night sky `#0b1511` with a moon and a thin lantern glow on the horizon, moonlight ink `#e9f0e5`; sage `#a7cfa9` for yours, lantern `#f2bb68` for the key and the main button, blossom `#e8a48c` for what comes back.
+  - Roles, not hues: in the app use `--accent` (yours / connected), `--warm` (incoming / needs attention) and `--glow` (highlights); on the site `--sage`, `--lantern`, `--blossom`. Check contrast (body text ≥ 4.5:1) when you change one.
+  - The icon is a pine square `#1d3a2c` with moonlight arrows (`web/static/icon.svg`); the Windows icon and tray icon are drawn in pine by `packaging/windows/make_icon.py` and `desktop/tonefer_win.py`.
+- **Shape:** square corners, 1px hairlines, boxy panels. No glassmorphism, no rounded-everything, no stock gradients (the website sky and the footer wordmark are the exceptions).
 - **Voice:** short, plain sentences. Say what it does, not how amazing it is. `GUIDE.md` is written for people who don't program: copy-paste commands, no jargon.
 
 ## Keep in sync
@@ -113,6 +118,7 @@ When behaviour changes, update every place that describes it in the same change:
 - `GUIDE.md`: the step-by-step instructions (numbered sections; fix the contents list if you add one)
 - `docs/PROTOCOL.md`: anything on the wire
 - `site/index.html`: chapters, feature tiles, download cards
+- `docs/screenshots/`: retake them when the app's look changes (the website and README both show them)
 - `web/desk/index.html`: the in-app Instructions tab
 
 ## Before you push
