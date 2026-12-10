@@ -159,6 +159,11 @@ After the one-click setup, a session takes **two taps**:
 | Find received files | Tools → **Open Tonefer folder** | Pictures/Tonefer or Downloads |
 | Read these instructions | **Instructions** tab or <kbd>F1</kbd> | **?** button |
 | Change the colours | The coloured squares in the top bar: **Moss**, **Klein** or **Dusk** | **?** → **Colours** (Android app: Settings → Appearance → *Colours*) |
+| Set your name | Settings → **Name phones see** | **?** → **Your name** (Android app: Settings → *You*) |
+| Send to one phone only | **Send to** → *Only &lt;name&gt;* (appears with 2 or more phones) | Tap their name at the top; tap **Everyone** to go back |
+| Delete a message | Bin icon (for everyone) | Bin icon → **Delete for everyone** (your own) or **Delete for me** |
+| Keep messages for a while only | Settings → **Keep messages**: forever, 1, 7, 30 or 90 days | Android app: Settings → *Phone to phone* → *Keep messages for* |
+| See what Tonefer uses on disk | Settings → **Storage** (clear thumbnails or unfinished transfers there) | Android app: Settings → *Storage* |
 
 **Colours.** Tonefer comes in three colour themes, each with a light and a dark version that follows your system: **Moss** (sage and pine, the default), **Klein** (ultramarine and marigold) and **Dusk** (plum, lilac and apricot). The choice is remembered on that device only.
 
@@ -166,7 +171,11 @@ After the one-click setup, a session takes **two taps**:
 
 **Guest sessions: a friend sends to your laptop.** In the laptop view open **Guest sessions**, type your friend's name and press **Start session**. Your friend joins the same hotspot and scans the code with their phone camera (no app needed). They get their own key: they see only what they and you exchange in that session, never your history, and their files land in `Received/Guest <name>`. A **Send to** switch appears above the message box so you can reply to them. Press **End session** to cut them off; sessions also end by themselves after 12 hours. Your own phone stays paired throughout.
 
-Files sent to the laptop are saved in `~/Tonefer/Received`. History is kept on both devices until you clear it.
+**Several phones at once.** Every phone that scans your laptop's code is in the same room. Each one shows a name (asked the first time; change it under **?**), and a strip of people appears at the top of the phone page. Tap a name to send to that person only: a lock marks private messages, and nobody else's screen shows them. Everyone in the room was given the same key, so keep the room for people you trust and use a guest session for anyone else.
+
+**Deleting.** The bin on a message you sent offers **Delete for everyone** (gone from every phone and the laptop) or **Delete for me** (hidden on that phone only). The laptop can delete anything. If **Deleting a message also moves its file to the Trash** is ticked in Settings, the laptop also moves the file to the system Trash, where you can restore it.
+
+Files sent to the laptop are saved in `~/Tonefer/Received`. History is kept on both devices until you clear it, or for as long as Settings → **Keep messages** says.
 
 ---
 
@@ -237,13 +246,21 @@ The Android app (repository **tonefer-android**) adds:
 
 ### Phone to phone (no laptop)
 
-The Android app can connect two phones directly. The other phone needs no app: any camera and browser will do, iPhone included.
+The Android app can connect phones directly, as many as you like. The other phones need no app: any camera and browser will do, iPhone included.
 
 1. On the Android phone, turn on the **hotspot**, then open Tonefer → menu ⋮ → **Phone to phone** → **Start**. (Before pairing with a laptop, the button is on the welcome screen.)
-2. On the other phone, **join that hotspot** in Wi‑Fi settings.
-3. Point the other phone's **camera** at the code and tap the link. The Tonefer page opens and says *Connected*.
+2. On each other phone, **join that hotspot** in Wi‑Fi settings.
+3. Point the phone's **camera** at the code and tap the link. The Tonefer page opens, asks for a name and says *Connected*.
 
-Now send notes, photos, files or a whole folder (as a zip) either way. What arrives on the Android phone can be opened or saved; photos save to `Pictures/Tonefer` if auto-save is on. Both phones on the same Wi‑Fi works too. **New code** in the menu cuts the other phone off; **Stop** ends it (it also stops by itself after 15 minutes with nobody connected). Nothing is kept after you stop, apart from what you saved.
+Everyone who scans the code is in one room. The people strip at the top shows who is there: tap **Everyone** to send to all, or tap a name to send privately (a lock marks private messages). Send notes, photos, files or whole folders (as a zip). On the Android phone:
+
+- **Chat** shows everything; long-press or tap the bin to delete (for everyone, or just for you).
+- **Received** shows every photo and video the others sent, in a grid that opens in the reels viewer.
+- Menu ⋮ → **Guest codes**: a separate code for someone who shouldn't be in the room. They only get a private chat with you; **End** cuts them off.
+- Menu ⋮ → **New room code** disconnects everyone and makes a fresh code.
+- From the **Gallery**, select photos → **Send** → *Phones in Phone to phone*.
+
+The code stays the same next time, so phones that scanned it once reconnect by themselves, and the history is kept (Settings → *Phone to phone* lets you keep messages for 1, 7 or 30 days instead, or clear them). **Stop** ends it; it also stops by itself after 15 minutes with nobody connected. Photos save to `Pictures/Tonefer` if auto-save is on.
 
 If the page doesn't open: check the other phone is on the hotspot (not mobile data only), and if the screen lists two addresses, tap the other one so the code changes.
 
