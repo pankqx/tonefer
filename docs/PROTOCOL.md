@@ -32,14 +32,40 @@ The token goes in the `X-Tonefer-Token` header, or `?t=` for WebSocket.
 
 Laptop → phone:
 
-- `{type:"hello", host, items:[Item]}` — sent on connect, with the full history
+- `{type:"hello", host, items:[Item], features?, peers?, guest?}` — sent on connect, with the history this phone may see
 - `{type:"item", item:Item}`
 - `{type:"deleted", id}`
 - `{type:"cleared"}`
+- `{type:"peers", peers:[Peer]}` — who is connected in this session changed (names, joins, leaves)
 
 Phone → laptop:
 
-- `{type:"text", text}`
+- `{type:"text", text, to?}`
+- `{type:"me", device, name}` — this phone's id and the name its owner chose; sent on every connect and rename
+- `{type:"delete", id}` — delete for everyone; only honoured for items this device sent
+
+## People, private items and delete (`features`)
+
+`hello.features` lists what the server understands. Pages must not rely on anything not listed:
+older servers send no `features`, ignore unknown message types and fields, and everything still works.
+
+| Feature | Meaning |
+|---|---|
+| `names` | Phones send `me`; items carry `from` (device id) and `by` (name); `peers` events are sent |
+| `private` | `to` on a text, an upload's start meta or a zip's start meta sends to one device only |
+| `delete` | `{type:"delete"}` from the sender removes an item for everyone |
+
+- **Device id:** 16 random hex characters a page keeps in `localStorage` (`tonefer.device`). The page
+  also puts it in the WebSocket URL (`/ws?t=<token>&d=<device>`) so `hello` can already leave out
+  private items meant for someone else. It is an id, not a secret.
+- **Peer:** `{id, name, kind: "host" | "phone", online}`. The server itself is always first, with id
+  `"host"`. A phone can send privately to the host (`to: "host"`).
+- **Private items** (`to` set) are sent only to the recipient and the sender, and the host sees all.
+  Everyone in a session shares that session's key, so this is a courtesy between people you trust,
+  not a separate lock. For a stranger, use a guest session: a different key.
+- Upload and zip start metas may add `device`, `by` and `to`; the finished item carries them.
+- The laptop sends privately to one of your own phones with `to: "dev:<device id>"` in its desk
+  API; the item gets `from: "host"`.
 
 A frame that fails to decrypt closes the socket with code `4001`. Unpairing also closes it with `4001`, and later requests get `401`.
 
@@ -49,7 +75,9 @@ A frame that fails to decrypt closes the socket with code `4001`. Unpairing also
 { "id": "16 hex", "kind": "text" | "file", "origin": "phone" | "laptop", "ts": 1729320000000,
   "text": "...",                                  // text only
   "name": "IMG_2041.jpg", "size": 48213, "mime": "image/jpeg",    // file only
-  "files": 12 }                                   // zips built by Tonefer: how many files inside
+  "files": 12,                                    // zips built by Tonefer: how many files inside
+  "from": "9f…", "by": "Asha", "to": "c1…",      // with features: sender id and name, private recipient
+  "session": "a1b2c3d4" }                         // guest sessions only
 ```
 
 ## v2: big transfers and folders as zip
@@ -108,5 +136,11 @@ pairs by scanning its code with the camera; no app is needed there. Differences:
 - `hello` includes `"peer": "phone"`, so the page names the other side "phone" instead of "laptop".
 - Items the host phone sends carry `"origin": "laptop"` (the host side), so the existing page shows
   them on the other side of the conversation unchanged.
-- No guest sessions, no history on disk: a session lives until *Stop* (or 15 minutes with nobody
-  connected). *New code* rotates the key and closes sockets with `4001`.
+- Same `features` as the laptop (`names`, `private`, `delete`), so many phones can join one room,
+  see each other in the people strip, send to everyone or privately, and delete what they sent.
+- **The room code stays the same** between sessions (the key is kept by the app), so phones that
+  scanned it once reconnect by themselves. *New code* rotates it and closes sockets with `4001`.
+- **Guest codes** work like the laptop's guest sessions: a separate key, its own `session` id on
+  items, and only a private chat with the host phone.
+- History is kept in the app's storage (`history.json`) unless the owner turns it off. Files the host
+  offered are remembered by a reference (`ref`) and read again from where they are.

@@ -56,7 +56,9 @@
   let guests = [];
   const guestNames = {};   // remembered after a session ends, so old items keep their label
   const guestName = (id) => guestNames[id] || "guest";
+  opts.privateLabel = (item) => (item.to ? (item.to === "host" ? "Only you" : "To " + (deviceNames[item.to] || "one phone")) : "");
   opts.who = (item) => {
+    if (item.by) { deviceNames[item.from] = deviceNames[item.from] || item.by; return item.session ? `guest · ${item.by}` : item.by; }
     if (!item.session) return "";
     const n = guestNames[item.session];
     return item.origin === "laptop" ? `you → ${n || "guest"}` : (n ? `guest · ${n}` : "guest");
@@ -157,6 +159,7 @@
         T.hideLoader();
         items = m.items;
         if (m.guests) setGuests(m.guests);
+        if (m.people) setPeople(m.people);
         // After a one-click update the server comes back as a new version: load the new page.
         if (runningVersion && m.version && m.version !== runningVersion) return location.reload();
         runningVersion = m.version || runningVersion;
@@ -167,6 +170,7 @@
       } else if (m.type === "presence") {
         setPresence(m.phones);
         if (m.guests) setGuests(m.guests);
+        if (m.people) setPeople(m.people);
       } else if (m.type === "item") {
         items.push(m.item);
         draw();
@@ -426,6 +430,54 @@
   };
   $("verAuto").onchange = (e) => fetch("/desk/api/update/auto", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ auto: e.target.checked }) });
 
+  // ---- settings: name, how long to keep messages, storage ----
+  async function loadSettings() {
+    let d;
+    try { d = await (await fetch("/desk/api/settings")).json(); } catch (_) { return; }
+    $("laptopName").value = d.name;
+    $("laptopName").placeholder = d.default_name;
+    $("histDays").value = String(d.history_days);
+    $("delFiles").checked = d.delete_files;
+    drawStorage(d.storage);
+  }
+  const setSetting = async (body) => {
+    const r = await fetch("/desk/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) toast(await r.text());
+    return r.ok;
+  };
+  $("nameForm").onsubmit = async (e) => {
+    e.preventDefault();
+    if (await setSetting({ name: $("laptopName").value })) toast("Phones will see this name");
+  };
+  $("histDays").onchange = async (e) => {
+    if (await setSetting({ history_days: Number(e.target.value) }))
+      toast(e.target.value === "0" ? "Messages are kept until you delete them" : `Messages older than ${e.target.selectedOptions[0].text} are removed`);
+  };
+  $("delFiles").onchange = (e) => setSetting({ delete_files: e.target.checked });
+  function drawStorage(rows) {
+    const max = Math.max(1, ...rows.filter((r) => r.id !== "disk").map((r) => r.bytes));
+    $("storage").innerHTML = rows.map((r) => {
+      const clear = r.id === "thumbs" || r.id === "partial" ? `<button class="btn ghost" data-clear="${r.id}">Clear</button>` : "";
+      const sub = r.id === "disk" ? `of ${T.size(r.total || 0)}` : r.id === "history" ? `${r.files} message${r.files === 1 ? "" : "s"}` : `${r.files} file${r.files === 1 ? "" : "s"}`;
+      const bar = r.id === "disk" ? "" : `<div class="bar"><i style="width:0" data-w="${Math.round((100 * r.bytes) / max)}"></i></div>`;
+      return `<li><span>${T.esc(r.label)}</span><b>${T.size(r.bytes)}</b>${bar}<small title="${T.esc(r.path)}">${sub}${clear}</small></li>`;
+    }).join("");
+    requestAnimationFrame(() => $("storage").querySelectorAll(".bar i").forEach((i) => { i.style.width = i.dataset.w + "%"; }));
+  }
+  $("storage").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-clear]");
+    if (!b) return;
+    const r = await fetch(`/desk/api/storage/${b.dataset.clear}/clear`, { method: "POST" });
+    if (!r.ok) return toast(await r.text());
+    drawStorage((await r.json()).storage);
+    toast("Cleared");
+  });
+  loadSettings();
+  setInterval(async () => {
+    if (document.hidden) return;
+    try { drawStorage((await (await fetch("/desk/api/settings")).json()).storage); } catch (_) {}
+  }, 60000);
+
   // ---- guest sessions ----
   const openQr = {};   // guest id -> QR svg currently shown
   function setGuests(list) {
@@ -458,13 +510,25 @@
       };
       box.appendChild(el);
     }
-    // "Send to" appears only while a guest session is open.
+    fillSendTo();
+  }
+
+  // "Send to" appears when there's a choice: a guest session, or two or more of your own phones.
+  let people = [];   // your own phones that told us their name
+  function fillSendTo() {
     const sel = $("toSel"), keep = sel.value;
     sel.innerHTML = "";
-    sel.add(new Option("My phone", ""));
-    list.forEach((g) => sel.add(new Option(`Guest · ${g.name}`, g.id)));
-    sel.value = list.some((g) => g.id === keep) ? keep : "";
-    $("sendTo").hidden = !list.length;
+    sel.add(new Option(people.length > 1 ? "All my phones" : "My phone", ""));
+    if (people.length > 1) people.forEach((p) => sel.add(new Option(`Only ${p.name}`, "dev:" + p.id)));
+    guests.forEach((g) => sel.add(new Option(`Guest · ${g.name}`, g.id)));
+    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
+    $("sendTo").hidden = !(guests.length || people.length > 1);
+  }
+  const deviceNames = {};
+  function setPeople(list) {
+    people = list || [];
+    people.forEach((p) => { deviceNames[p.id] = p.name; });
+    fillSendTo();
   }
   $("guestForm").addEventListener("submit", async (e) => {
     e.preventDefault();

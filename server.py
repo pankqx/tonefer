@@ -280,7 +280,9 @@ class Tonefer:
         self.vault = Vault(APP_DIR / "pairing.key")
         self.history = History(APP_DIR / "history.json")
         self.phones: dict[web.WebSocketResponse, str | None] = {}   # socket -> guest id (None = owner)
+        # socket -> {"id": device id, "name": what the person called their phone} (protocol "names")
         self.guests: dict[str, Guest] = {}
+        self.devices: dict[web.WebSocketResponse, dict] = {}
         try:
             for d in json.loads((APP_DIR / "guests.json").read_text("utf-8")):
                 g = Guest.load(d)
@@ -346,18 +348,75 @@ class Tonefer:
                 self.desks.discard(ws)
 
     async def announce_presence(self) -> None:
-        msg = json.dumps({"type": "presence", "phones": len(self.phones), "guests": self.guest_list()})
+        msg = json.dumps({"type": "presence", "phones": len(self.phones), "guests": self.guest_list(),
+                          "people": self.peers(None)[1:]})
         for ws in list(self.desks):
             try:
                 await ws.send_str(msg)
             except Exception:
                 self.desks.discard(ws)
 
+    @staticmethod
+    def visible(item: dict, sid: str | None, device: str | None) -> bool:
+        """A phone sees its own session's items, except private ones meant for someone else."""
+        if item.get("session") != sid:
+            return False
+        to = item.get("to")
+        return not to or to == device or item.get("from") == device
+
     async def publish(self, item: dict) -> dict:
         self.history.add(item)
-        # Each phone only hears about its own session's items; the laptop sees everything.
-        await self.broadcast({"type": "item", "item": History.public(item)}, item.get("session"))
+        # Each phone only hears about its own session's items, and private items only reach
+        # their sender and recipient. The laptop sees everything.
+        event = {"type": "item", "item": History.public(item)}
+        await self.desk_send(event)
+        sealed: dict[str | None, str] = {}
+        for ws, sid in list(self.phones.items()):
+            if not self.visible(item, sid, (self.devices.get(ws) or {}).get("id")):
+                continue
+            key = self.key_of(sid)
+            if key is None:
+                continue
+            if sid not in sealed:
+                sealed[sid] = key.seal_json(event)
+            try:
+                await ws.send_str(sealed[sid])
+            except Exception:
+                self.phones.pop(ws, None)
         return item
+
+    # ---- names and who is connected (protocol "names") -------------------- #
+    def host_name(self) -> str:
+        return str(self.config.get("name") or platform.node() or "Laptop")[:40]
+
+    def peers(self, sid: str | None) -> list[dict]:
+        """Everyone a phone in session sid can send to: the laptop, then each named phone."""
+        out = [{"id": "host", "name": self.host_name(), "kind": "host", "online": True}]
+        seen = set()
+        for ws, s in list(self.phones.items()):
+            d = self.devices.get(ws)
+            if s == sid and d and d["id"] not in seen:
+                seen.add(d["id"])
+                out.append({"id": d["id"], "name": d["name"], "kind": "phone", "online": True})
+        return out
+
+    async def announce_peers(self, sid: str | None) -> None:
+        await self.to_phones({"type": "peers", "peers": self.peers(sid)}, sid)
+        await self.announce_presence()
+
+    def sender(self, meta: dict, sid: str | None) -> dict:
+        """from / by / to fields for an item, from what a phone sent (all optional)."""
+        out: dict = {}
+        dev = str(meta.get("device") or "")[:32]
+        if dev:
+            out["from"] = dev
+        by = str(meta.get("by") or "").strip()[:40]
+        if by:
+            out["by"] = by
+        to = str(meta.get("to") or "")[:32]
+        if to and (to == "host" or any(d.get("id") == to for ws, d in self.devices.items() if self.phones.get(ws, "-") == sid)):
+            out["to"] = to
+        return out
 
     def guest_list(self) -> list[dict]:
         online = list(self.phones.values())
@@ -432,9 +491,13 @@ class Tonefer:
         await ws.prepare(request)
         key, sid = request["key"], request["sid"]
         self.phones[ws] = sid
+        dev = "".join(c for c in request.query.get("d", "") if c in "0123456789abcdef")[:32]
+        if dev:
+            self.devices[ws] = {"id": dev, "name": "Phone"}
         await self.announce_presence()
-        hello = {"type": "hello", "host": platform.node(),
-                 "items": [History.public(i) for i in self.history.items if i.get("session") == sid]}
+        hello = {"type": "hello", "host": self.host_name(), "features": ["names", "private", "delete"],
+                 "peers": self.peers(sid),
+                 "items": [History.public(i) for i in self.history.items if self.visible(i, sid, dev or None)]}
         if sid:
             hello["guest"] = key.name
         await ws.send_str(key.seal_json(hello))
@@ -447,14 +510,43 @@ class Tonefer:
                 except (nacl.exceptions.CryptoError, ValueError):
                     await ws.close(code=4001, message=b"bad key")
                     break
-                if data.get("type") == "text":
+                kind = data.get("type")
+                if kind == "text":
                     text = str(data.get("text", ""))[:100_000]
                     if text.strip():
-                        await self.publish(new_item("text", "phone", text=text, **self.tag(sid)))
+                        me = self.devices.get(ws) or {}
+                        extra = self.sender({"device": me.get("id"), "by": me.get("name"), "to": data.get("to")}, sid)
+                        await self.publish(new_item("text", "phone", text=text, **extra, **self.tag(sid)))
+                elif kind == "me":
+                    dev = "".join(c for c in str(data.get("device", "")) if c in "0123456789abcdef")[:32]
+                    name = " ".join(str(data.get("name", "")).split())[:40] or "Phone"
+                    if dev:
+                        self.devices[ws] = {"id": dev, "name": name}
+                        await self.announce_peers(sid)
+                elif kind == "delete":
+                    await self.phone_delete(ws, sid, str(data.get("id", "")))
         finally:
             self.phones.pop(ws, None)
-            await self.announce_presence()
+            self.devices.pop(ws, None)
+            await self.announce_peers(sid)
         return ws
+
+    async def phone_delete(self, ws, sid: str | None, item_id: str) -> None:
+        """Delete for everyone: only what this phone sent itself."""
+        item = self.history.get(item_id)
+        me = (self.devices.get(ws) or {}).get("id")
+        if not item or item.get("session") != sid or not me or item.get("from") != me:
+            return
+        await self.remove_item(item_id)
+
+    async def remove_item(self, item_id: str) -> dict | None:
+        item = self.history.remove(item_id)
+        if item:
+            if self.config.get("delete_files") and item.get("path"):
+                path = Path(item["path"]) if os.path.isabs(item["path"]) else FILES_DIR / item["path"]
+                await asyncio.to_thread(gal.trash_file, str(path))
+            await self.broadcast({"type": "deleted", "id": item["id"]})
+        return item
 
     async def phone_ping(self, request):
         return web.json_response({"ok": True, "version": VERSION})
@@ -588,6 +680,7 @@ class Tonefer:
                                     self._int(meta.get("files"), 0), self._int(meta.get("size")))
         z.meter = Meter(self, "in", max(z.expected_size, 0), z.name)
         z.sid = request["sid"]
+        z.extra = self.sender(meta, z.sid)
         self.zips[zid] = z
         return web.json_response({"zip": zid, "name": z.name})
 
@@ -633,6 +726,7 @@ class Tonefer:
             inc.fh = await asyncio.to_thread(open, tmp, "wb")
             inc.meter = Meter(self, "in", max(size, 0), name)
         inc.sid = request["sid"]
+        inc.extra = self.sender(meta, inc.sid) if not zid else {}
         self.uploads[tid] = inc
         return web.json_response({"id": tid, "chunk": tx.CHUNK, "next": 0})
 
@@ -691,7 +785,7 @@ class Tonefer:
         dest = unique_path(folder, safe_name(inc.name))
         shutil.move(str(inc.tmp), dest)
         return new_item("file", inc.origin, name=dest.name, size=dest.stat().st_size, mime=inc.mime,
-                        path=self.rel(dest), **self.tag(inc.sid))
+                        path=self.rel(dest), **getattr(inc, "extra", {}), **self.tag(inc.sid))
 
     async def finish_zip(self, z: tx.ZipBuild, folder: Path) -> dict:
         tmp = await asyncio.to_thread(z.finish)
@@ -701,7 +795,7 @@ class Tonefer:
         if z.meter is not None:
             await z.meter.finish()
         item = new_item("file", z.origin, name=dest.name, size=dest.stat().st_size, mime="application/zip",
-                        path=self.rel(dest), files=z.count, **self.tag(z.sid))
+                        path=self.rel(dest), files=z.count, **getattr(z, "extra", {}), **self.tag(z.sid))
         z.item = item["id"]
         await self.publish(item)
         return item
@@ -778,6 +872,7 @@ class Tonefer:
             await asyncio.sleep(60)
             for g in [g for g in self.guests.values() if g.expires <= time.time()]:
                 await self.end_guest(g.id)
+            await self.prune_history()
             now = time.monotonic()
             for tid, inc in list(self.uploads.items()):
                 age = now - inc.last_seen
@@ -800,10 +895,11 @@ class Tonefer:
         ws = web.WebSocketResponse(heartbeat=20)
         await ws.prepare(request)
         self.desks.add(ws)
-        await ws.send_str(json.dumps({"type": "hello", "host": platform.node(),
+        await ws.send_str(json.dumps({"type": "hello", "host": self.host_name(),
                                       "items": self.history.public_list(), "guests": self.guest_list(),
                                       "update": self.update_info(),
-                                      "phones": len(self.phones), "version": VERSION}))
+                                      "phones": len(self.phones), "people": self.peers(None)[1:],
+                                      "version": VERSION}))
         try:
             async for _ in ws:
                 pass
@@ -816,12 +912,19 @@ class Tonefer:
         text = str(body.get("text", ""))[:100_000]
         if not text.strip():
             raise web.HTTPBadRequest(text="Empty message")
-        item = await self.publish(new_item("text", "laptop", text=text, **self.tag(self.target(body.get("to")))))
+        to = body.get("to")
+        item = await self.publish(new_item("text", "laptop", text=text, **self.private(to), **self.tag(self.target(to))))
         return web.json_response(History.public(item))
 
     def target(self, to) -> str | None:
-        """Which session a laptop → phone item is for: a guest id, or None for your own phone."""
+        """Which session a laptop → phone item is for: a guest id, or None for your own phone(s)."""
         return to if to and to in self.guests else None
+
+    @staticmethod
+    def private(to) -> dict:
+        """"dev:<id>" sends to one of your own phones only."""
+        to = str(to or "")
+        return {"from": "host", "to": to[4:36]} if to.startswith("dev:") and len(to) > 4 else {}
 
     async def desk_upload(self, request):
         """Laptop → phone. Streams straight to disk (no size limit). With ?zip=Name, every file
@@ -832,6 +935,7 @@ class Tonefer:
         to = self.target(request.query.get("to"))
         if z is not None:
             z.sid = to
+            z.extra = self.private(request.query.get("to"))
         sent: list[dict] = []
         fields: dict[str, str] = {}
         try:
@@ -859,7 +963,7 @@ class Tonefer:
                     if not mime or mime == "application/octet-stream":
                         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
                     item = new_item("file", "laptop", name=dest.name, size=dest.stat().st_size, mime=mime,
-                                    path=self.rel(dest), **self.tag(to))
+                                    path=self.rel(dest), **self.private(request.query.get("to")), **self.tag(to))
                     await self.publish(item)
                     sent.append(History.public(item))
                 fields = {}
@@ -913,7 +1017,8 @@ class Tonefer:
             raise web.HTTPBadRequest(text=f"Couldn't zip {src.name}: {e}")
         await self.desk_send({"type": "zipping", "id": pid, "name": name, "finished": True})
         item = new_item("file", "laptop", name=dest.name, size=dest.stat().st_size, mime="application/zip",
-                        path=self.rel(dest), files=count, **self.tag(self.target((body or {}).get("to"))))
+                        path=self.rel(dest), files=count, **self.private((body or {}).get("to")),
+                        **self.tag(self.target((body or {}).get("to"))))
         await self.publish(item)
         return web.json_response(History.public(item))
 
@@ -1247,6 +1352,88 @@ class Tonefer:
         return {"dir": str(self.recv_dir()), "custom": bool(self.config.get("received_dir")),
                 "ask": bool(self.config.get("ask_save", False))}
 
+    # ---- settings and storage ------------------------------------------- #
+    HISTORY_DAYS = (0, 1, 7, 30, 90)
+
+    async def prune_history(self) -> None:
+        """Forgets messages older than the chosen number of days (files stay on disk)."""
+        days = self._int(self.config.get("history_days"), 0)
+        if days <= 0:
+            return
+        cutoff = (time.time() - days * 86400) * 1000
+        old = [i["id"] for i in self.history.items if i.get("ts", 0) < cutoff]
+        for item_id in old:
+            self.history.remove(item_id)
+            await self.broadcast({"type": "deleted", "id": item_id})
+
+    def settings_info(self) -> dict:
+        return {"name": self.host_name(), "default_name": platform.node() or "Laptop",
+                "history_days": self._int(self.config.get("history_days"), 0),
+                "delete_files": bool(self.config.get("delete_files"))}
+
+    @staticmethod
+    def folder_size(path: Path) -> tuple[int, int]:
+        total = count = 0
+        for root, _dirs, files in os.walk(path):
+            for f in files:
+                try:
+                    total += os.lstat(os.path.join(root, f)).st_size
+                    count += 1
+                except OSError:
+                    pass
+        return total, count
+
+    def storage_info(self) -> list[dict]:
+        recv = Path(self.config.get("received_dir") or FILES_DIR / "Received")
+        rows = [("received", "Received from phones", recv), ("sent", "Sent to phones", FILES_DIR / "Sent"),
+                ("backup", "Phone backup", FILES_DIR / "Phone backup"), ("thumbs", "Gallery thumbnails", APP_DIR / "thumbs"),
+                ("partial", "Unfinished transfers", PARTIAL)]
+        out = []
+        for key, label, path in rows:
+            size, count = self.folder_size(path) if path.exists() else (0, 0)
+            out.append({"id": key, "label": label, "path": str(path), "bytes": size, "files": count})
+        hist = APP_DIR / "history.json"
+        out.append({"id": "history", "label": "Message history", "path": str(hist),
+                    "bytes": hist.stat().st_size if hist.exists() else 0, "files": len(self.history.items)})
+        try:
+            du = shutil.disk_usage(FILES_DIR)
+            out.append({"id": "disk", "label": "Free on this disk", "path": str(FILES_DIR), "bytes": du.free, "files": 0, "total": du.total})
+        except OSError:
+            pass
+        return out
+
+    async def desk_settings_get(self, request):
+        return web.json_response({**self.settings_info(), "storage": await asyncio.to_thread(self.storage_info)})
+
+    async def desk_settings_set(self, request):
+        body = await request.json()
+        if "name" in body:
+            name = " ".join(str(body["name"] or "").split())[:40]
+            self.config.set(name=name)
+            for sid in {None, *self.guests.keys()}:
+                await self.to_phones({"type": "peers", "peers": self.peers(sid)}, sid)
+        if "history_days" in body:
+            days = self._int(body["history_days"], 0)
+            self.config.set(history_days=days if days in self.HISTORY_DAYS else 0)
+            await self.prune_history()
+        if "delete_files" in body:
+            self.config.set(delete_files=bool(body["delete_files"]))
+        return web.json_response(self.settings_info())
+
+    async def desk_storage_clear(self, request):
+        what = request.match_info["what"]
+        if what == "thumbs":
+            await asyncio.to_thread(shutil.rmtree, APP_DIR / "thumbs", True)
+            (APP_DIR / "thumbs").mkdir(parents=True, exist_ok=True)
+        elif what == "partial":
+            if self.uploads or self.zips:
+                raise web.HTTPConflict(text="A transfer is running. Try again when it's done.")
+            await asyncio.to_thread(shutil.rmtree, PARTIAL, True)
+            PARTIAL.mkdir(parents=True, exist_ok=True)
+        else:
+            raise web.HTTPNotFound(text="Unknown")
+        return web.json_response({"storage": await asyncio.to_thread(self.storage_info)})
+
     async def desk_save_get(self, request):
         return web.json_response(self.save_info())
 
@@ -1398,9 +1585,7 @@ class Tonefer:
         return web.json_response({"ok": True})
 
     async def desk_delete(self, request):
-        item = self.history.remove(request.match_info["id"])
-        if item:
-            await self.broadcast({"type": "deleted", "id": item["id"]})
+        await self.remove_item(request.match_info["id"])
         return web.json_response({"ok": True})
 
     async def desk_clear(self, request):
@@ -1463,6 +1648,9 @@ class Tonefer:
         r.add_post("/desk/api/guest", self.desk_guest_start)
         r.add_get("/desk/api/guest/{id}", self.desk_guest_show)
         r.add_post("/desk/api/guest/{id}/end", self.desk_guest_end)
+        r.add_get("/desk/api/settings", self.desk_settings_get)
+        r.add_post("/desk/api/settings", self.desk_settings_set)
+        r.add_post("/desk/api/storage/{what}/clear", self.desk_storage_clear)
         r.add_get("/desk/api/save-location", self.desk_save_get)
         r.add_post("/desk/api/save-location", self.desk_save_set)
         r.add_post("/desk/api/move/{id}", self.desk_move)
