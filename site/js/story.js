@@ -3,7 +3,8 @@
 // through <section class="story">, from p = 0 (top) to p = 1 (end).
 
 import * as THREE from '../vendor/three.module.js';
-import { LaptopScreen, PhoneScreen, ITEMS, keyboardCanvas, logoCanvas } from './screens.js';
+import { LaptopScreen, PhoneScreen, ITEMS, keyboardCanvas, logoCanvas, setScreenColors } from './screens.js';
+import { THEMES, currentTheme } from './themes.js';
 
 const TAU = Math.PI * 2;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -66,11 +67,12 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
   const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 80);
 
   // ---------------------------------------------------------------- light
-  scene.add(new THREE.HemisphereLight(0xbfe0c4, 0x0b1511, 0.38));
+  const hemi = new THREE.HemisphereLight(0xbfe0c4, 0x0b1511, 0.38);
+  scene.add(hemi);
   const key = new THREE.DirectionalLight(0xe9f0e5, 1.0); key.position.set(2, 5, 4);       // moonlight
-  const rimSage = new THREE.DirectionalLight(0x8fc79a, 2.8); rimSage.position.set(-5, 2.5, -4);
-  const rimLantern = new THREE.DirectionalLight(0xf2bb68, 2.2); rimLantern.position.set(5, 1.5, -3);
-  scene.add(key, rimSage, rimLantern);
+  const rimA = new THREE.DirectionalLight(0x8fc79a, 2.8); rimA.position.set(-5, 2.5, -4);
+  const rimB = new THREE.DirectionalLight(0xf2bb68, 2.2); rimB.position.set(5, 1.5, -3);
+  scene.add(key, rimA, rimB);
 
   const metal = new THREE.MeshPhysicalMaterial({ color: 0x2a302c, metalness: 0.9, roughness: 0.34, clearcoat: 0.25, clearcoatRoughness: 0.4 });
   const phoneMetal = new THREE.MeshPhysicalMaterial({ color: 0x141b17, metalness: 0.6, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.3 });
@@ -155,7 +157,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     size: 0.03 + Math.random() * 0.035, spin: Math.random() * TAU, orbit: 0.62 + Math.random() * 0.4, tilt: (Math.random() - 0.5) * 1.2,
   }));
   const COL = {
-    sage: new THREE.Color('#9fd9a3'), blossom: new THREE.Color('#ff9d84'), lantern: new THREE.Color('#ffbd59'),
+    up: new THREE.Color('#9fd9a3'), down: new THREE.Color('#ff9d84'), key: new THREE.Color('#ffbd59'),
   };
   // the "link": a dotted beam between the two screens
   const LINK = 90;
@@ -296,6 +298,25 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     const r = section.getBoundingClientRect();
     return clamp(-r.top / Math.max(1, r.height - innerHeight));
   };
+
+  // ---------------------------------------------------------------- theme (Moss / Klein / Dusk, picked in the top bar)
+  function applyTheme(name) {
+    const t = THEMES[name] || THEMES.moss;
+    const c = t.scene;
+    COL.up.set(c.up); COL.down.set(c.down); COL.key.set(c.key);
+    rimA.color.setHex(c.rimA); rimB.color.setHex(c.rimB);
+    key.color.setHex(c.keyLight); hemi.color.setHex(c.hemi);
+    metal.color.setHex(c.metal); phoneMetal.color.setHex(c.phone);
+    screenLight.color.setHex(c.screenLight);
+    ripple.material.color.set(c.up);
+    logoTex.image = logoCanvas(c.up);
+    logoTex.needsUpdate = true;
+    setScreenColors(t.screen);
+    laptopScreen.sig = '';
+    phoneScreen.sig = '';
+  }
+  applyTheme(currentTheme());
+  document.addEventListener('tonefer:theme', (e) => applyTheme(e.detail));
 
   // ---------------------------------------------------------------- frame
   const v = new THREE.Vector3();
@@ -448,11 +469,11 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     for (let i = 0; i < N; i++) {
       const s = seeds[i];
       let inten = 0;
-      let col = COL.sage;
+      let col = COL.up;
       let t;
       if (s.lane === 2) { // laptop → phone: the pairing key, or replies
         inten = Math.max(keyI, downI);
-        col = keyI > downI ? COL.lantern : COL.blossom;
+        col = keyI > downI ? COL.key : COL.down;
         t = 1 - ((time * flow + s.off) % 1);
       } else {
         inten = upI;
@@ -469,7 +490,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
         const a = time * 0.35 * (s.lane === 1 ? -1 : 1) + s.off * TAU;
         v.set(Math.cos(a) * s.orbit, Math.sin(a * 2) * 0.12 + Math.sin(a) * s.tilt * 0.7, Math.sin(a) * s.orbit * 0.8).add(phone.position);
         scale = s.size * 0.75 * idle;
-        col = s.lane === 0 ? COL.sage : s.lane === 1 ? COL.blossom : COL.lantern;
+        col = s.lane === 0 ? COL.up : s.lane === 1 ? COL.down : COL.key;
       }
       e3.set(time * 1.3 + s.spin, time * 0.9 + s.spin, 0);
       q.setFromEuler(e3);
@@ -486,7 +507,7 @@ export async function start({ canvas, stage, section, reduced = false, onReady =
     linkMat.uniforms.uI.value = linkI;
     linkMat.uniforms.uTime.value = time;
     linkMat.uniforms.uDir.value = upI >= downI && upI >= keyI ? 1 : -1;
-    linkMat.uniforms.uColor.value.copy(keyI > 0.01 ? COL.lantern : downI > upI ? COL.blossom : COL.sage).multiplyScalar(0.7);
+    linkMat.uniforms.uColor.value.copy(keyI > 0.01 ? COL.key : downI > upI ? COL.down : COL.up).multiplyScalar(0.7);
     if (linkI > 0.001) {
       for (let i = 0; i < LINK; i++) {
         bez(A, Cc, B, lt[i], v);

@@ -1,10 +1,16 @@
 // Tonefer website: page behaviour. The 3D story lives in story.js and is loaded only when WebGL works.
 
+import { buildPicker, setTheme, currentTheme } from './themes.js';
+
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const body = document.body;
+
+// ------------------------------------------------------------------ colour theme (Moss / Klein / Dusk)
+buildPicker(document.querySelector('.themes'));
+setTheme(currentTheme()); // syncs the browser bar colour with a saved choice
 
 // ------------------------------------------------------------------ downloads for this device
 const REL = 'https://github.com/pankqx/tonefer/releases/latest/download/';

@@ -7,6 +7,9 @@ const C = {
   accent: '#a7cfa9', accentSoft: 'rgba(167,207,169,.14)', mine: '#2c5a44', mineInk: '#eef6f0',
   mineMuted: 'rgba(238,246,240,.66)', warm: '#e8a48c', glow: '#f2bb68', qr: '#dfe7dc',
 };
+
+// The website's theme picker swaps these (see themes.js); the screens redraw on the next frame.
+export function setScreenColors(colors) { Object.assign(C, colors); }
 const FONT = '"Plex Mono", ui-monospace, Menlo, monospace';
 const f = (px, w = 400) => `${w} ${px}px ${FONT}`;
 
