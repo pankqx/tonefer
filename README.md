@@ -39,6 +39,7 @@ Most phone-to-laptop tools go through someone else's server, need an account, or
 | **Gallery and editor** | Every photo and video on the laptop in one timeline. View, play, delete to Trash, and edit: crop, turn, mirror, light, contrast and colour. Edits save as a copy, or replace the original with the original kept in the Trash. |
 | **Live speedometer** | Measures the real speed of every transfer, plus a one-click speed test. |
 | **Auto hotspot** | The laptop joins your phone's hotspot by itself. Shares made while it's away are queued and delivered automatically. |
+| **Your colours** | Three themes, **Moss**, **Klein** and **Dusk**, each in light and dark. Pick one from the top bar on the laptop, the help sheet on the phone, or Settings in the Android app. The website has the same three. |
 | **Built-in help** | An Instructions tab on the laptop (<kbd>F1</kbd>) and a help sheet on the phone. |
 
 ## Screens

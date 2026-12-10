@@ -75,7 +75,8 @@ Plain HTML, CSS and JavaScript with no framework and no build step beyond copyin
 | `css/site.css` | Design tokens at the top; responsive rules and `prefers-reduced-motion` at the bottom |
 | `js/main.js` | Loader, OS detection for the download buttons, decrypting text, reveals, the pinned screenshot strip; loads the 3D story only if WebGL2 works, otherwise adds `.no-gl` (a still fallback) |
 | `js/story.js` | The three.js scene. Only the phone, the laptop and the packets are 3D; the canvas is transparent and the background is flat CSS. All motion comes from keyframes in `buildKeys()` keyed by scroll progress `p`; transfers are scheduled in `SEND`. **If you move a beat, move the matching `data-range` / `data-chapter` in `index.html` too.** |
-| `js/screens.js` | Draws the app's real dark-theme UI onto canvases used as the 3D screens' textures (QR code points at the website). Keep its `C` colours equal to the app's dark tokens in `web/static/tonefer.css`. |
+| `js/screens.js` | Draws the app's real dark-theme UI onto canvases used as the 3D screens' textures (QR code points at the website). Its colours come from the chosen theme in `themes.js`; keep those equal to the app's dark tokens. |
+| `js/themes.js` | The three website themes: 3D colours, app-screen colours, the picker in the top bar |
 | `vendor/three.module.js` | three.js r187, trimmed to the classes the site uses |
 | `img/og.png` | 1200×630 social preview (LinkedIn, WhatsApp, X) |
 
@@ -101,12 +102,13 @@ Performance and accessibility rules for the site:
 Shared by the app and the website, so they feel like one product:
 
 - **Type:** IBM Plex Mono only (400, 500, 600), tight letter-spacing on headings.
-- **Colour ("Moss").** A forest at night. All colours are tokens, never hard-coded in components.
-  - App, light: sage paper `#e9efe6`, panels `#f5f8f3`, pine ink `#16261e`; accent pine `#2f6b4f`, warm terracotta `#b0573e`, glow amber `#e3a646`.
-  - App, dark: forest night `#0f1914`, panels `#15221b`, moonlight ink `#e5ede2`; accent sage `#a7cfa9`, warm blossom `#e8a48c`, glow lantern `#f2bb68`.
-  - Website: plain and flat. Deep moss `#0a1a12` with hard-edged bands (`#0e2318`, `#13301f`, `#1a4029`, `#2f5e3c`), a thin lantern line and a moss floor `#0b1d14`; moonlight ink `#ecf4e8`; sage `#9fd9a3` for yours, lantern `#ffbd59` for the key and the main button, blossom `#ff9d84` for what comes back.
-  - Roles, not hues: in the app use `--accent` (yours / connected), `--warm` (incoming / needs attention) and `--glow` (highlights); on the site `--sage`, `--lantern`, `--blossom`. Check contrast (body text ≥ 4.5:1) when you change one.
-  - The icon is a pine square `#1d3a2c` with moonlight arrows (`web/static/icon.svg`); the Windows icon and tray icon are drawn in pine by `packaging/windows/make_icon.py` and `desktop/tonefer_win.py`.
+- **Colour themes.** Three themes, each with a light and a dark version: **Moss** (default), **Klein** and **Dusk**. All colours are tokens, never hard-coded in components; a theme only swaps tokens.
+  - App (`web/static/tonefer.css`): Moss is `:root` (+ its `prefers-color-scheme: dark` block); Klein and Dusk are `:root[data-palette="klein|dusk"]` (+ dark blocks). The picker is `palettePicker()` in `common.js` (top bar on the laptop, **?** sheet on the phone); the choice is saved in `localStorage` (`tonefer.palette`) and applied by a tiny inline script in each page's `<head>` so nothing flashes.
+  - Android (`ui/theme/Theme.kt`): six `Tone` sets, chosen by the `Palette` setting (Settings → Appearance → Colours). Keep their values equal to the CSS tokens.
+  - Website (`site/css/site.css`): `:root` is Moss, `:root[data-theme="klein|dusk"]` the others, including the hero's flat bands (`--band-1…4`, `--horizon`, `--floor`). `site/js/themes.js` holds the 3D scene's colours and the app-screen colours per theme and builds the picker; saved as `tonefer.site.theme`.
+  - Roles, not hues: `--accent` (yours / connected), `--warm` (incoming / needs attention), `--glow` (highlights; on the website also the main button). Check contrast (body text ≥ 4.5:1) when you change one.
+  - Moss values: app light sage paper `#e9efe6` / pine `#2f6b4f`; app dark forest `#0f1914` / sage `#a7cfa9`; website `#0a1a12` with sage `#9fd9a3`, lantern `#ffbd59`, blossom `#ff9d84`. Klein: ultramarine `#1b27c4` / `#2230d1`, marigold `#ffc76a`, coral `#ff8466`. Dusk: plum `#160d20` / `#1d1326`, lilac `#c4b3ff`, apricot `#ffab80`, rose `#ff7a9a`.
+  - The icon is a pine square `#1d3a2c` with moonlight arrows (`web/static/icon.svg`) in every theme; the Windows icon and tray icon are drawn in pine by `packaging/windows/make_icon.py` and `desktop/tonefer_win.py`.
 - **Shape:** square corners, 1px hairlines, boxy panels, flat colour. No glassmorphism, glows, blurs or gradients.
 - **Voice:** short, plain sentences. Say what it does, not how amazing it is. `GUIDE.md` is written for people who don't program: copy-paste commands, no jargon.
 
