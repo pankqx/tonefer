@@ -158,6 +158,9 @@ After the one-click setup, a session takes **two taps**:
 | Save a received photo | Click it, then **Save** | Tap it, then **Save**, or automatic (app setting) |
 | Find received files | Tools → **Open Tonefer folder** | Pictures/Tonefer or Downloads |
 | Read these instructions | **Instructions** tab or <kbd>F1</kbd> | **?** button |
+| Change the colours | The coloured squares in the top bar: **Moss**, **Klein** or **Dusk** | **?** → **Colours** (Android app: Settings → Appearance → *Colours*) |
+
+**Colours.** Tonefer comes in three colour themes, each with a light and a dark version that follows your system: **Moss** (sage and pine, the default), **Klein** (ultramarine and marigold) and **Dusk** (plum, lilac and apricot). The choice is remembered on that device only.
 
 **Folders and big files.** There is no size limit. Files travel in small encrypted pieces, so a multi-gigabyte video or a folder of thousands of photos works, and a piece lost to a hotspot hiccup is simply sent again. A folder is zipped as it travels, with its sub-folders kept. Photos and videos are stored in the zip as they are (they don't compress further); documents are compressed. In a phone *browser*, files you receive are assembled in the browser's memory, so for files over about 1 GB to the phone use the Android app.
 
@@ -229,7 +232,7 @@ The Android app (repository **tonefer-android**) adds:
 - **Share → Tonefer** from Gallery, Files or any app
 - **Automatic discovery:** finds the laptop even when its address changes
 - **Background connection** with notifications
-- **Customisation:** theme, text size, auto-save photos, auto-copy notes, image quality, notifications
+- **Customisation:** colours (Moss, Klein or Dusk), light or dark, text size, auto-save photos, auto-copy notes, image quality, notifications
 - **Phone to phone:** a QR code that any other phone scans to swap files directly, no laptop
 
 ### Phone to phone (no laptop)

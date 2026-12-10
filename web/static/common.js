@@ -263,5 +263,39 @@
   const fillIcons = () => document.querySelectorAll("[data-icon]").forEach((el) => { el.innerHTML = ICONS[el.dataset.icon] || ""; });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillIcons); else fillIcons();
 
-  window.T = { hideLoader, loaderText, mark, brand, ICONS, esc, size, time, copyText, toast, renderTimeline };
+  // ---- colour themes: Moss (default), Klein, Dusk ----
+  // Saved in this browser only. An inline script in each page's <head> applies the saved one before anything paints.
+  const PALETTES = [
+    { id: "moss", label: "Moss", a: "#1d3a2c", b: "#a7cfa9", c: "#f2bb68" },
+    { id: "klein", label: "Klein", a: "#1b27c4", b: "#ffc76a", c: "#f6f7ff" },
+    { id: "dusk", label: "Dusk", a: "#2b1b33", b: "#c4b3ff", c: "#ffab80" },
+  ];
+  const palette = () => {
+    const id = document.documentElement.dataset.palette;
+    return PALETTES.some((p) => p.id === id) ? id : "moss";
+  };
+  function syncPalettes() {
+    document.querySelectorAll(".palettes button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.palette === palette())));
+    const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+    if (bg) document.querySelectorAll('meta[name="theme-color"]').forEach((m) => { m.content = bg; });
+  }
+  function setPalette(id) {
+    document.documentElement.dataset.palette = id;
+    try { localStorage.setItem("tonefer.palette", id); } catch (_) {}
+    syncPalettes();
+  }
+  function palettePicker(host) {
+    host.setAttribute("role", "radiogroup");
+    host.setAttribute("aria-label", "Colours");
+    host.innerHTML = PALETTES.map((p) =>
+      `<button type="button" role="radio" data-palette="${p.id}" title="${p.label}" aria-label="${p.label} colours" style="--sw-a:${p.a};--sw-b:${p.b};--sw-c:${p.c}"></button>`).join("");
+    host.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-palette]");
+      if (b) setPalette(b.dataset.palette);
+    });
+  }
+  const fillPalettes = () => { document.querySelectorAll(".palettes").forEach(palettePicker); syncPalettes(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillPalettes); else fillPalettes();
+
+  window.T = { hideLoader, loaderText, mark, brand, ICONS, esc, size, time, copyText, toast, renderTimeline, setPalette };
 })();

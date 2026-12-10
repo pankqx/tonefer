@@ -50,6 +50,51 @@
   }
 }
 
+/* Other colour themes, picked from the top bar (laptop) or the Instructions sheet (phone).
+   They only swap the colour tokens above; layout and fonts stay the same. */
+:root[data-palette="klein"] {    /* Klein: ultramarine, marigold and coral */
+  --bg: #eef0ff; --panel: #fbfbff; --sunk: #e3e7ff; --ink: #141a5c; --muted: #4f5794;
+  --line: rgba(20, 26, 92, .13); --line-strong: rgba(20, 26, 92, .30);
+  --accent: #2230d1; --accent-ink: #f6f7ff; --accent-soft: rgba(34, 48, 209, .10);
+  --warm: #c9472a; --warm-ink: #fff7f3; --glow: #d99a1e;
+  --mine: #2230d1; --mine-ink: #f6f7ff; --mine-muted: rgba(246, 247, 255, .74); --qr-tile: #fbfbff;
+}
+:root[data-palette="dusk"] {     /* Dusk: plum, lilac, rose and apricot */
+  --bg: #f5eef8; --panel: #fdf9ff; --sunk: #eee3f2; --ink: #2b1b33; --muted: #6b5873;
+  --line: rgba(43, 27, 51, .13); --line-strong: rgba(43, 27, 51, .30);
+  --accent: #7a52c7; --accent-ink: #fbf6ff; --accent-soft: rgba(122, 82, 199, .11);
+  --warm: #b8405f; --warm-ink: #fff5f8; --glow: #e4855a;
+  --mine: #7a52c7; --mine-ink: #fbf6ff; --mine-muted: rgba(251, 246, 255, .74); --qr-tile: #fdf9ff;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-palette="klein"] {
+    --bg: #0e1240; --panel: #141a56; --sunk: #1a2060; --ink: #e9ebff; --muted: #a3aae6;
+    --line: rgba(233, 235, 255, .10); --line-strong: rgba(233, 235, 255, .24);
+    --accent: #ffc76a; --accent-ink: #231a05; --accent-soft: rgba(255, 199, 106, .14);
+    --warm: #ff8466; --warm-ink: #2a0e06; --glow: #ffc76a;
+    --mine: #2a36c9; --mine-ink: #f6f7ff; --mine-muted: rgba(246, 247, 255, .68); --qr-tile: #e3e6ff;
+  }
+  :root[data-palette="dusk"] {
+    --bg: #1d1326; --panel: #241830; --sunk: #2b1d35; --ink: #f3e8f4; --muted: #b79fb8;
+    --line: rgba(243, 232, 244, .10); --line-strong: rgba(243, 232, 244, .24);
+    --accent: #c4b3ff; --accent-ink: #1d1030; --accent-soft: rgba(196, 179, 255, .14);
+    --warm: #ff7a9a; --warm-ink: #2b0812; --glow: #ffab80;
+    --mine: #4b2f6e; --mine-ink: #f6efff; --mine-muted: rgba(246, 239, 255, .66); --qr-tile: #efe4f4;
+  }
+}
+
+/* Theme picker: one square per theme (its colours stacked like a tiny flag). */
+.palettes { display: inline-flex; align-items: center; gap: 7px; }
+.palettes button {
+  position: relative; width: 18px; height: 18px; padding: 0; cursor: pointer; border-radius: 0;
+  background: var(--sw-a); border: 1px solid var(--line-strong); transition: transform .2s;
+}
+.palettes button::after { content: ""; position: absolute; inset: 4px 4px 6px; background: var(--sw-b); }
+.palettes button::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: var(--sw-c); }
+.palettes button:hover { transform: translateY(-1px); }
+.palettes button[aria-checked="true"] { outline: 2px solid var(--ink); outline-offset: 2px; }
+.palette-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; margin: 4px 0 8px; border-top: 1px dashed var(--line-strong); }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; }
 body {

@@ -6,6 +6,10 @@
 <title>tonefer</title>
 <link rel="icon" href="/static/icon.svg">
 <link rel="preload" href="/static/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Apply the saved colour theme before anything paints (no flash). Picker: palettePicker() in common.js.
+  try { var p = localStorage.getItem("tonefer.palette"); if (p) document.documentElement.dataset.palette = p; } catch (e) {}
+</script>
 <link rel="stylesheet" href="/static/tonefer.css">
 <style>
   body { overflow: hidden; }
@@ -181,6 +185,7 @@
     <button class="item" id="menuHelp">Instructions</button>
     <span class="item host" id="host"></span>
     <span class="grow"></span>
+    <span class="palettes" title="Colours"></span>
     <span class="pill" id="status">no phone</span>
     <span class="clock" id="clock"></span>
   </header>
@@ -540,7 +545,7 @@
               <li><b>Share → Tonefer</b> from Gallery, Files or any app.</li>
               <li>Finds the laptop automatically, even when its address changes.</li>
               <li>Stays connected in the background, with notifications.</li>
-              <li>Options for theme, auto-saving photos, auto-copying notes and image quality.</li>
+              <li>Options for colours, light or dark, auto-saving photos, auto-copying notes and image quality.</li>
             </ul>
             <p>On the phone, download <i>github.com/pankqx/tonefer-android/releases/latest/download/tonefer.apk</i>, open it, and tap <i>Scan pairing code</i>.</p>
           </section>

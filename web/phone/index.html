@@ -11,6 +11,10 @@
 <link rel="icon" href="/static/icon.svg">
 <link rel="apple-touch-icon" href="/static/icon.svg">
 <link rel="preload" href="/static/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // Apply the saved colour theme before anything paints (no flash). Picker: palettePicker() in common.js.
+  try { var p = localStorage.getItem("tonefer.palette"); if (p) document.documentElement.dataset.palette = p; } catch (e) {}
+</script>
 <link rel="stylesheet" href="/static/tonefer.css">
 <style>
   body { overflow: hidden; }
@@ -144,6 +148,7 @@
         <li><b>Folders and big files.</b>Tap <i>+</i> → <i>Folder as zip</i> or <i>Files as one zip</i>. There is no size limit.</li>
         <li><b>Want more?</b>The Android app adds <i>Share → Tonefer</i>, background notifications and settings.</li>
       </ol>
+      <div class="palette-row"><b>Colours</b><span class="palettes"></span></div>
       <p class="owner">Developed &amp; owned by <b>K S Pankaj</b></p>
       <button class="btn primary" id="helpOk" style="width:100%">Got it</button>
     </div>
