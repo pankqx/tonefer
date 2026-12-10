@@ -74,7 +74,7 @@ Plain HTML, CSS and JavaScript with no framework and no build step beyond copyin
 | `index.html` | All copy and structure. Story chapters are absolutely positioned overlays with `data-range="start,end"` in scroll progress (0–1). |
 | `css/site.css` | Design tokens at the top; responsive rules and `prefers-reduced-motion` at the bottom |
 | `js/main.js` | Loader, OS detection for the download buttons, decrypting text, reveals, the pinned screenshot strip; loads the 3D story only if WebGL2 works, otherwise adds `.no-gl` (a still fallback) |
-| `js/story.js` | The three.js scene: a sky dome (night gradient, moon, horizon glow), a very faint grid floor, moonlit dust and a few firefly sparks. All motion comes from keyframes in `buildKeys()` keyed by scroll progress `p`; transfers are scheduled in `SEND`. **If you move a beat, move the matching `data-range` / `data-chapter` in `index.html` too.** |
+| `js/story.js` | The three.js scene. Only the phone, the laptop and the packets are 3D; the canvas is transparent and the background is flat CSS. All motion comes from keyframes in `buildKeys()` keyed by scroll progress `p`; transfers are scheduled in `SEND`. **If you move a beat, move the matching `data-range` / `data-chapter` in `index.html` too.** |
 | `js/screens.js` | Draws the app's real dark-theme UI onto canvases used as the 3D screens' textures (QR code points at the website). Keep its `C` colours equal to the app's dark tokens in `web/static/tonefer.css`. |
 | `vendor/three.module.js` | three.js r187, trimmed to the classes the site uses |
 | `img/og.png` | 1200×630 social preview (LinkedIn, WhatsApp, X) |
@@ -91,7 +91,7 @@ Then put back the one-line MIT notice at the top of `site/vendor/three.module.js
 Performance and accessibility rules for the site:
 
 - The story renders only while it's on screen, and steps its pixel ratio down by itself when frames are slow. Keep per-frame work light: canvas textures are redrawn only when their state signature changes.
-- No post-processing pass. Glow comes from additive halo points, which keeps blacks deep and the bundle small.
+- Keep it plain: no post-processing, glow, sky, floor or particles in the scene. The background is flat moss bands drawn by `.stage` in `site.css` (`--h0`…`--h5` place them; on phones they sit higher so text stays on the floor).
 - `prefers-reduced-motion` turns off the idle spin, the packet halo around the hero phone, the loader animation and text scrambling; the story still follows the scroll.
 - Without WebGL2 the page shows real screenshots and readable chapters.
 - The site loads nothing from third parties. Keep it that way.
@@ -104,10 +104,10 @@ Shared by the app and the website, so they feel like one product:
 - **Colour ("Moss").** A forest at night. All colours are tokens, never hard-coded in components.
   - App, light: sage paper `#e9efe6`, panels `#f5f8f3`, pine ink `#16261e`; accent pine `#2f6b4f`, warm terracotta `#b0573e`, glow amber `#e3a646`.
   - App, dark: forest night `#0f1914`, panels `#15221b`, moonlight ink `#e5ede2`; accent sage `#a7cfa9`, warm blossom `#e8a48c`, glow lantern `#f2bb68`.
-  - Website: night sky `#0b1511` with a moon and a thin lantern glow on the horizon, moonlight ink `#e9f0e5`; sage `#a7cfa9` for yours, lantern `#f2bb68` for the key and the main button, blossom `#e8a48c` for what comes back.
+  - Website: plain and flat. Deep moss `#0a1a12` with hard-edged bands (`#0e2318`, `#13301f`, `#1a4029`, `#2f5e3c`), a thin lantern line and a moss floor `#0b1d14`; moonlight ink `#ecf4e8`; sage `#9fd9a3` for yours, lantern `#ffbd59` for the key and the main button, blossom `#ff9d84` for what comes back.
   - Roles, not hues: in the app use `--accent` (yours / connected), `--warm` (incoming / needs attention) and `--glow` (highlights); on the site `--sage`, `--lantern`, `--blossom`. Check contrast (body text ≥ 4.5:1) when you change one.
   - The icon is a pine square `#1d3a2c` with moonlight arrows (`web/static/icon.svg`); the Windows icon and tray icon are drawn in pine by `packaging/windows/make_icon.py` and `desktop/tonefer_win.py`.
-- **Shape:** square corners, 1px hairlines, boxy panels. No glassmorphism, no rounded-everything, no stock gradients (the website sky and the footer wordmark are the exceptions).
+- **Shape:** square corners, 1px hairlines, boxy panels, flat colour. No glassmorphism, glows, blurs or gradients.
 - **Voice:** short, plain sentences. Say what it does, not how amazing it is. `GUIDE.md` is written for people who don't program: copy-paste commands, no jargon.
 
 ## Keep in sync
