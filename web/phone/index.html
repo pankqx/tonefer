@@ -28,7 +28,7 @@
   }
   .pill { max-width: 52vw; }
   .offline {
-    margin: 12px 12px 0;
+    margin: 12px 12px 0; cursor: pointer;
     background: var(--panel); border: 1px solid var(--warm); border-radius: 0;
     padding: 10px 12px; font-size: 12.5px;
   }
@@ -115,9 +115,11 @@
       <button class="round help-btn" id="helpBtn" aria-label="Instructions">?</button>
     </div>
   </header>
+  <div class="people" id="people" hidden aria-label="Send to"></div>
   <div class="offline" id="offline" hidden><b>Can't reach your laptop.</b>Is tonefer running there, and is the laptop still on this phone's hotspot?</div>
   <div class="scroll" id="scroll"><div class="timeline" id="timeline"></div></div>
   <div class="uploads" id="uploads"></div>
+  <div class="sendto-hint" id="sendtoHint" hidden></div>
   <form class="composer" id="composer">
     <div class="attach-wrap">
       <button type="button" class="round" id="attach" aria-label="Send photos, files or a folder" aria-haspopup="menu"></button>
@@ -146,11 +148,45 @@
         <li><b>Save a photo</b>Tap it, then <i>Save</i>. It goes to Downloads.</li>
         <li><b>Can't connect?</b>Keep the laptop on this phone's hotspot (or use USB tethering), and make sure Tonefer is running on the laptop.</li>
         <li><b>Folders and big files.</b>Tap <i>+</i> → <i>Folder as zip</i> or <i>Files as one zip</i>. There is no size limit.</li>
+        <li><b>Send to one person</b>When more phones are connected, tap a name at the top. Only they will see it. Tap <i>Everyone</i> to go back.</li>
+        <li><b>Delete</b>Tap the bin on a message. Your own messages can be deleted for everyone.</li>
         <li><b>Want more?</b>The Android app adds <i>Share → Tonefer</i>, background notifications and settings.</li>
       </ol>
+      <div class="palette-row"><b>Your name</b><span><span id="myName"></span> <button type="button" class="btn ghost" id="nameEdit">Change</button></span></div>
       <div class="palette-row"><b>Colours</b><span class="palettes"></span></div>
       <p class="owner">Developed &amp; owned by <b>K S Pankaj</b></p>
       <button class="btn primary" id="helpOk" style="width:100%">Got it</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="nameSheet" hidden>
+  <div class="win">
+    <div class="titlebar"><span class="box"></span><span class="title">Your name</span></div>
+    <div class="content">
+      <form id="nameForm">
+        <p class="small">Others see this name next to what you send.</p>
+        <input class="field" id="nameInput" maxlength="40" autocomplete="nickname" enterkeyhint="done">
+        <div class="acts" style="margin-top:12px">
+          <button class="btn primary" type="submit">Save</button>
+          <button class="btn ghost" type="button" id="nameSkip" style="justify-content:center">Later</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="delSheet" hidden>
+  <div class="win">
+    <div class="titlebar"><span class="box"></span><span class="title">Delete</span></div>
+    <div class="content">
+      <h3 class="big" id="delTitle" style="margin:0 0 6px;font-size:17px;overflow-wrap:anywhere">Delete?</h3>
+      <p class="small" id="delText"></p>
+      <div class="acts">
+        <button class="btn danger fill" type="button" id="delEveryone">Delete for everyone</button>
+        <button class="btn danger" type="button" id="delMe">Delete for me</button>
+        <button class="btn ghost" type="button" id="delCancel" style="justify-content:center">Cancel</button>
+      </div>
     </div>
   </div>
 </div>

@@ -13,6 +13,11 @@
     file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/></svg>',
     zip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5.5 3.5h13v17h-13z"/><path d="M12 3.5v2m0 2v2m0 2v2" stroke-linecap="square"/><path d="M10.5 14.5h3v3h-3z"/></svg>',
     unzip: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5h17v11h-17zM5 8.5l2-4h10l2 4M12 11.5v5m0 0-2.5-2.5M12 16.5l2.5-2.5"/></svg>',
+    lock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.6-3 2.8-4.6 5.5-4.6s4.9 1.6 5.5 4.6"/><circle cx="16.5" cy="8" r="2.5"/><path d="M15.5 13.3c2.6-.3 4.6 1.2 5.2 4.2"/></svg>',
+    laptop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 6h14v9H5zM2.5 18.5h19l-1.5-3.5h-16z"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18"/><path d="M11 17.5h2"/></svg>',
     qr: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h2M18 14h2"/></svg>',
   };
 
@@ -88,26 +93,68 @@
    * opts.open(item, imgEl)  - open image viewer
    */
   function renderTimeline(root, items, opts) {
-    root.innerHTML = "";
+    // Keyed and incremental: existing cards are kept (no flicker, images aren't reloaded),
+    // new ones slide in, removed ones fold away.
     if (!items.length) {
+      root._cards = new Map();
       root.innerHTML = `<div class="empty"><h3 class="big">${opts.emptyTitle}</h3><div class="dash"></div><p>${opts.emptyText}</p></div>`;
       return;
     }
+    const cards = root._cards || new Map();
+    const first = !root._cards;
+    root._cards = cards;
+    root.querySelectorAll(":scope > .empty").forEach((e) => e.remove());
+    const keep = new Set(items.map((i) => i.id));
+    for (const [id, el] of cards) {
+      if (!keep.has(id)) {
+        cards.delete(id);
+        if (reduceMotion) el.remove();
+        else { el.classList.add("leaving"); setTimeout(() => el.remove(), 220); }
+      }
+    }
+    const want = [];
     let lastDay = "";
     for (const item of items) {
       const day = dayLabel(item.ts);
-      if (day !== lastDay) {
-        const d = document.createElement("div");
-        d.className = "day"; d.textContent = day;
-        root.appendChild(d);
-        lastDay = day;
+      if (day !== lastDay) { want.push({ day }); lastDay = day; }
+      const sig = cardSig(item, opts);
+      let el = cards.get(item.id);
+      if (!el || el._sig !== sig) {
+        const fresh = card(item, opts);
+        fresh._sig = sig;
+        if (el) { fresh.style.animation = "none"; el.replaceWith(fresh); }
+        else if (!first) fresh.classList.add("enter");
+        el = fresh;
+        cards.set(item.id, el);
       }
-      root.appendChild(card(item, opts));
+      want.push({ el });
     }
+    // Put everything in order, reusing day separators.
+    const days = new Map([...root.querySelectorAll(":scope > .day")].map((d) => [d.textContent, d]));
+    let cursor = null;
+    const used = new Set();
+    for (const w of want) {
+      let node = w.el;
+      if (w.day) {
+        node = days.get(w.day);
+        if (!node) { node = document.createElement("div"); node.className = "day"; node.textContent = w.day; }
+        used.add(node);
+      }
+      const next = cursor ? cursor.nextSibling : root.firstChild;
+      if (node !== next) root.insertBefore(node, next);
+      cursor = node;
+    }
+    for (const d of days.values()) if (!used.has(d)) d.remove();
+  }
+
+  /** What a card shows besides the item itself; a change redraws that card. */
+  function cardSig(item, opts) {
+    return [opts.who ? opts.who(item) : "", opts.privateLabel ? opts.privateLabel(item) : "",
+      opts.isMine ? opts.isMine(item) : "", opts.canDelete ? opts.canDelete(item) : ""].join("|");
   }
 
   function card(item, opts) {
-    const mine = item.origin === opts.self;
+    const mine = opts.isMine ? opts.isMine(item) : item.origin === opts.self;
     const el = document.createElement("div");
     el.className = "card" + (mine ? " mine" : "");
     el.dataset.id = item.id;
@@ -130,10 +177,13 @@
     if (item.kind === "text") actions.push(`<button class="icon-btn" data-act="copy" title="Copy">${ICONS.copy}</button>`);
     else actions.push(`<button class="icon-btn" data-act="save" title="Save">${ICONS.down}</button>`);
     if (opts.extract && /\.zip$/i.test(item.name || "")) actions.push(`<button class="icon-btn" data-act="extract" title="Unzip into a folder">${ICONS.unzip}</button>`);
-    if (opts.remove) actions.push(`<button class="icon-btn" data-act="remove" title="Delete">${ICONS.trash}</button>`);
+    if (opts.remove && (!opts.canDelete || opts.canDelete(item))) actions.push(`<button class="icon-btn" data-act="remove" title="Delete">${ICONS.trash}</button>`);
 
     const extra = isImage ? ` · ${size(item.size)}` : "";
-    el.innerHTML = body + `<div class="meta"><span class="when"><em>${esc(who)}</em> · ${time(item.ts)}${extra}</span>${actions.join("")}</div>`;
+    const priv = opts.privateLabel ? opts.privateLabel(item) : "";
+    if (priv) el.classList.add("private");
+    el.innerHTML = (priv ? `<div class="to">${ICONS.lock}<span>${esc(priv)}</span></div>` : "") + body +
+      `<div class="meta"><span class="when"><em>${esc(who)}</em> · ${time(item.ts)}${extra}</span>${actions.join("")}</div>`;
 
     const img = el.querySelector("img.thumb");
     if (img) {
@@ -297,5 +347,13 @@
   const fillPalettes = () => { document.querySelectorAll(".palettes").forEach(palettePicker); syncPalettes(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillPalettes); else fillPalettes();
 
-  window.T = { hideLoader, loaderText, mark, brand, ICONS, esc, size, time, copyText, toast, renderTimeline, setPalette };
+  /** Two-letter initials and a stable colour role for a name, for the people strip. */
+  function avatar(name, id) {
+    const parts = String(name || "?").trim().split(/\s+/);
+    const ini = ((parts[0] || "?")[0] + (parts.length > 1 ? parts[parts.length - 1][0] : (parts[0][1] || ""))).toUpperCase();
+    let h = 0; for (const c of String(id || name)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+    return { ini, tone: ["accent", "warm", "glow"][h % 3] };
+  }
+
+  window.T = { hideLoader, loaderText, mark, brand, ICONS, esc, size, time, copyText, toast, renderTimeline, setPalette, avatar };
 })();

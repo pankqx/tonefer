@@ -205,8 +205,18 @@ mark, .hl { background: var(--accent-soft); color: var(--ink); padding: 1px .4em
   padding: 12px 16px 8px;
   max-width: min(78%, 580px);
   align-self: flex-start;
-  animation: rise .25s ease-out;
+  transform-origin: left bottom;
 }
+.card.mine { transform-origin: right bottom; }
+.card.enter { animation: pop .34s cubic-bezier(.2, 1.3, .4, 1) both; }
+.card.leaving { animation: fold .22s ease-in both; pointer-events: none; }
+@keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.94); } }
+@keyframes fold { to { opacity: 0; transform: scale(.9); margin-top: -40px; } }
+.card .to { display: flex; align-items: center; gap: 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: .1em; margin: 0 0 6px; opacity: .8; }
+.card .to svg { width: 11px; height: 11px; flex: none; }
+.card.private { box-shadow: inset 3px 0 0 var(--glow); }
+.card.mine.private { box-shadow: inset -3px 0 0 var(--glow); }
+.card.media .to { padding: 4px 8px 0; }
 .card.mine { align-self: flex-end; background: var(--mine); color: var(--mine-ink); border-radius: 0; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .card .text { white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere; font-size: 15px; line-height: 1.55; }
@@ -495,3 +505,55 @@ mark, .hl { background: var(--accent-soft); color: var(--ink); padding: 1px .4em
 .updatebar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 820px; width: calc(100% - 52px); margin: 10px auto 0; border: 1px solid var(--accent); background: var(--accent-soft); padding: 8px 10px; font-size: 13px; }
 .updatebar[hidden] { display: none; }
 .updatebar span { flex: 1; min-width: 160px; }
+
+
+/* ---------- people: who is connected, who you're sending to ---------- */
+.people { display: flex; gap: 8px; overflow-x: auto; padding: 10px 12px 2px; scrollbar-width: none; flex: none; }
+.people::-webkit-scrollbar { display: none; }
+.people[hidden] { display: none; }
+.person {
+  display: inline-flex; align-items: center; gap: 8px; flex: none;
+  border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+  padding: 5px 10px 5px 5px; font: inherit; font-size: 12.5px; cursor: pointer;
+  transition: border-color .15s, background .15s, transform .15s;
+  animation: pop .3s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+.person:active { transform: scale(.96); }
+.person[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+.person .av {
+  width: 24px; height: 24px; display: grid; place-items: center; flex: none; position: relative;
+  font-size: 10.5px; font-weight: 600; color: var(--accent-ink); background: var(--accent);
+}
+.person .av.warm { background: var(--warm); color: var(--warm-ink); }
+.person .av.glow { background: var(--glow); color: var(--ink); }
+.person .av svg { width: 14px; height: 14px; }
+.person .av::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 8px; height: 8px; background: var(--line-strong); border: 2px solid var(--panel); }
+.person.on .av::after { background: var(--accent); }
+.person.all .av::after, .person.host .av::after { display: none; }
+.sendto-hint { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 0 16px 6px; display: flex; align-items: center; gap: 6px; }
+.sendto-hint svg { width: 11px; height: 11px; }
+.sendto-hint[hidden] { display: none; }
+.sendto-hint b { color: var(--glow); font-weight: 600; }
+
+/* action sheet (delete, name) */
+.acts { display: flex; flex-direction: column; gap: 8px; }
+.acts .btn { justify-content: center; width: 100%; }
+.btn.danger { border-color: var(--warm); color: var(--warm); }
+.btn.danger.fill { background: var(--warm); color: var(--warm-ink); }
+.field { width: 100%; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); padding: 11px 12px; font: inherit; font-size: 16px; outline: 0; border-radius: 0; }
+.field:focus { border-color: var(--accent); }
+.sheet .win { animation: sheetUp .28s cubic-bezier(.2, 1.1, .4, 1) both; }
+@keyframes sheetUp { from { transform: translateY(24px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .card.enter, .card.leaving, .person, .sheet .win { animation: none; }
+}
+
+/* settings: storage list */
+.sel { font: inherit; font-size: 13px; padding: 6px 8px; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink); border-radius: 0; }
+.storage { list-style: none; margin: 8px 0 0; padding: 0; }
+.storage li { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 0; border-bottom: 1px dashed var(--line-strong); font-size: 12.5px; }
+.storage li b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.storage li small { grid-column: 1 / -1; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.storage li small button { margin-left: auto; padding: 2px 8px; font-size: 11.5px; }
+.storage .bar { grid-column: 1 / -1; height: 4px; background: var(--sunk); }
+.storage .bar i { display: block; height: 100%; background: var(--accent); transition: width .6s cubic-bezier(.2, .8, .2, 1); }

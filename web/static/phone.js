@@ -1,6 +1,6 @@
 // Phone view. Every payload is sealed with the pairing key (XSalsa20-Poly1305).
 (function () {
-  const { ICONS, toast, renderTimeline, mark, brand } = window.T;
+  const { ICONS, toast, renderTimeline, mark, brand, esc, avatar } = window.T;
   const $ = (id) => document.getElementById(id);
   const STORE = "tonefer.key";
 
@@ -43,6 +43,29 @@
   const sealJson = (o) => bytesToB64(seal(enc.encode(JSON.stringify(o))));
   const openJson = (s) => JSON.parse(dec.decode(open(b64ToBytes(s))));
 
+  // ---------------- who am I ----------------
+  // A random id for this browser and a name people see. Kept in this browser only.
+  const store = {
+    get(k, d = "") { try { return localStorage.getItem(k) ?? d; } catch (_) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} },
+  };
+  const DEVICE = store.get("tonefer.device") || (() => { const d = hex(nacl.randomBytes(8)); store.set("tonefer.device", d); return d; })();
+  const guessName = () => /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad"
+    : /Android/.test(navigator.userAgent) ? "Android phone" : "Phone";
+  let myName = store.get("tonefer.name");
+  const displayName = () => myName || guessName();
+
+  // What the other side supports (from hello), who is connected, and who we're sending to.
+  let features = [], peers = [], target = null;
+  const names = new Map(); // device id -> last known name, so old messages keep their sender's name
+  const has = (f) => features.includes(f);
+  const nameOf = (id) => (id === DEVICE ? "you" : names.get(id) || "someone");
+
+  // "Delete for me": hidden on this phone only.
+  const HIDDEN = "tonefer.hidden";
+  let hidden = new Set(JSON.parse(store.get(HIDDEN, "[]") || "[]"));
+  const hide = (id) => { hidden.add(id); store.set(HIDDEN, JSON.stringify([...hidden].slice(-2000))); };
+
   // ---------------- pairing ----------------
   // Who is on the other end: a laptop, or another phone running Tonefer (phone to phone).
   let peer = "laptop";
@@ -75,8 +98,8 @@
     if (t) t.placeholder = `Note to ${peer}…`;
     const off = $("offline");
     if (off) off.innerHTML = peer === "phone"
-      ? "<b>Can't reach the other phone.</b>Is Phone to phone still on there, and are you on its hotspot?"
-      : "<b>Can't reach your laptop.</b>Is tonefer running there, and is the laptop still on this phone's hotspot?";
+      ? "<b>Can't reach the other phone.</b>Is Phone to phone still on there, and is this phone on its hotspot (Wi‑Fi, not only mobile data)? <u>Tap to try again</u>"
+      : "<b>Can't reach your laptop.</b>Is tonefer running there, and is the laptop still on this phone's hotspot? <u>Tap to try again</u>";
     try { // opts may not exist yet on first run
       opts.peerLabel = peer;
       if (peer === "phone") opts.emptyText = "Send a note, photos or files. They land on the other phone right away.";
@@ -128,6 +151,10 @@
         else reject({ status: xhr.status, body: data, text: xhr.responseText });
       };
       xhr.onerror = () => reject({ status: 0, text: "network error" });
+      // A hotspot can drop packets without closing the connection: give up on a silent request
+      // and let the caller send it again, instead of waiting forever.
+      xhr.timeout = 120000;
+      xhr.ontimeout = () => reject({ status: 0, text: "timed out" });
       xhr.send(body ?? null);
     });
   }
@@ -154,39 +181,48 @@
     return r;
   }
 
-  /** Downloads and decrypts a file of any size, frame by frame. */
+  /** Downloads and decrypts a file of any size, frame by frame. If the link drops, it picks up
+   *  again from the last whole frame instead of starting over. */
   async function download(item, onProgress) {
-    const r = await fetch(`/api/file/${item.id}?v=2`, { headers: { "X-Tonefer-Token": token } });
-    if (!r.ok) throw new Error(await r.text());
-    if (r.headers.get("X-Tonefer-Format") !== "2") return [open(new Uint8Array(await r.arrayBuffer()))];
-    const total = Number(r.headers.get("X-Tonefer-Size")) || item.size || 0;
-    const reader = r.body.getReader();
     const parts = [];
-    let acc = new Uint8Array(2 * 1024 * 1024), len = 0, index = 0, got = 0, last = false;
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      if (len + value.length > acc.length) {
-        const bigger = new Uint8Array(Math.max(acc.length * 2, len + value.length));
-        bigger.set(acc.subarray(0, len)); acc = bigger;
+    let index = 0, got = 0, last = false, tries = 0, total = item.size || 0;
+    while (!last) {
+      try {
+        const r = await fetch(`/api/file/${item.id}?v=2&from=${index}`, { headers: { "X-Tonefer-Token": token } });
+        if (!r.ok) { const e = new Error((await r.text()) || "HTTP " + r.status); e.fatal = r.status < 500; throw e; }
+        if (r.headers.get("X-Tonefer-Format") !== "2") return [open(new Uint8Array(await r.arrayBuffer()))];
+        total = Number(r.headers.get("X-Tonefer-Size")) || total;
+        const reader = r.body.getReader();
+        let acc = new Uint8Array(2 * 1024 * 1024), len = 0;
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          if (len + value.length > acc.length) {
+            const bigger = new Uint8Array(Math.max(acc.length * 2, len + value.length));
+            bigger.set(acc.subarray(0, len)); acc = bigger;
+          }
+          acc.set(value, len); len += value.length;
+          let off = 0;
+          while (len - off >= 4) {
+            const n = new DataView(acc.buffer, acc.byteOffset + off, 4).getUint32(0);
+            if (len - off < 4 + n) break;
+            const plain = open(acc.slice(off + 4, off + 4 + n));
+            off += 4 + n;
+            const dv = new DataView(plain.buffer, plain.byteOffset);
+            if (dec.decode(plain.subarray(0, 16)) !== item.id || dv.getUint32(16) !== index) { const e = new Error("damaged transfer"); e.fatal = true; throw e; }
+            last = (plain[20] & 1) === 1;
+            parts.push(plain.subarray(HDR));
+            got += plain.length - HDR; index++; tries = 0;
+            if (onProgress) onProgress(got, total);
+          }
+          if (off) { acc.copyWithin(0, off, len); len -= off; }
+        }
+        if (!last) throw new Error("connection dropped");
+      } catch (e) {
+        if (e.fatal || ++tries > 6) throw e;
+        await sleep(Math.min(800 * 2 ** (tries - 1), 8000)); // then resume from frame `index`
       }
-      acc.set(value, len); len += value.length;
-      let off = 0;
-      while (len - off >= 4) {
-        const n = new DataView(acc.buffer, acc.byteOffset + off, 4).getUint32(0);
-        if (len - off < 4 + n) break;
-        const plain = open(acc.slice(off + 4, off + 4 + n));
-        off += 4 + n;
-        const dv = new DataView(plain.buffer, plain.byteOffset);
-        if (dec.decode(plain.subarray(0, 16)) !== item.id || dv.getUint32(16) !== index) throw new Error("damaged transfer");
-        last = (plain[20] & 1) === 1;
-        parts.push(plain.subarray(HDR));
-        got += plain.length - HDR; index++;
-        if (onProgress) onProgress(got, total);
-      }
-      if (off) { acc.copyWithin(0, off, len); len -= off; }
     }
-    if (!last) throw new Error("connection dropped");
     return parts;
   }
 
@@ -204,6 +240,14 @@
   const opts = {
     self: "phone",
     peerLabel: "laptop",
+    isMine: (item) => (item.from ? item.from === DEVICE : item.origin === "phone"),
+    who: (item) => (opts.isMine(item) ? "you" : item.by || (item.origin === "phone" ? "phone" : peer)),
+    privateLabel: (item) => {
+      if (!item.to) return "";
+      if (item.to === DEVICE) return "Only you";
+      return "To " + nameOf(item.to);
+    },
+    remove: (item) => askDelete(item),
     emptyTitle: "Connected",
     emptyText: "Send a note or a photo. It lands on your laptop right away.",
     image: async (item, img) => {
@@ -235,7 +279,8 @@
   function draw(force) {
     const sc = $("scroll");
     const near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
-    renderTimeline($("timeline"), items, opts);
+    for (const i of items) if (i.from && i.by) names.set(i.from, i.by);
+    renderTimeline($("timeline"), items.filter((i) => !hidden.has(i.id)), opts);
     if (force || near) sc.scrollTop = sc.scrollHeight;
   }
 
@@ -256,7 +301,8 @@
     if (!key) return;
     clearTimeout(timer);
     status("connecting");
-    ws = new WebSocket(`ws://${location.host}/ws?t=${token}`);
+    ws = new WebSocket(`ws://${location.host}/ws?t=${token}&d=${DEVICE}`);
+    ws.onopen = () => sendMe();
     ws.onmessage = (e) => {
       let m;
       try { m = openJson(e.data); } catch (_) { return; }
@@ -264,6 +310,9 @@
         T.hideLoader();
         retry = 0;
         items = m.items;
+        features = m.features || [];
+        if (m.peers) setPeers(m.peers);
+        if (has("names") && !myName) setTimeout(askName, 5600); // after the loader
         if (m.peer && m.peer !== peer) {
           peer = m.peer;
           try { localStorage.setItem("tonefer.peer", peer); } catch (_) {}
@@ -273,9 +322,13 @@
         if (m.guest) opts.emptyText = "You're a guest on this laptop. Send a note, photos or files; only you and the laptop's owner see them.";
         draw(true);
       } else if (m.type === "item") {
+        if (items.some((i) => i.id === m.item.id)) return;
         items.push(m.item);
-        draw(m.item.origin === "phone");
-        if (m.item.origin !== "phone" && navigator.vibrate) navigator.vibrate(25);
+        const mine = opts.isMine(m.item);
+        draw(mine);
+        if (!mine && navigator.vibrate) navigator.vibrate(25);
+      } else if (m.type === "peers") {
+        setPeers(m.peers);
       } else if (m.type === "deleted") {
         items = items.filter((i) => i.id !== m.id);
         draw();
@@ -304,6 +357,8 @@
     return true;
   }
 
+  $("offline").addEventListener("click", () => { retry = 0; connect(); toast("Trying again…"); });
+
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && key && (!ws || ws.readyState > 1)) { retry = 0; connect(); }
   });
@@ -321,7 +376,7 @@
     const text = ta.value;
     if (!text.trim()) return;
     if (!ws || ws.readyState !== 1) return toast(`${Peer()} not connected`);
-    ws.send(sealJson({ type: "text", text }));
+    ws.send(sealJson(target ? { type: "text", text, to: target } : { type: "text", text }));
     ta.value = ""; autosize();
   });
 
@@ -381,13 +436,13 @@
     };
     const show = (extra = 0) => row.set((sent + extra) / total, mbps(sent + extra, performance.now() - t0));
     if (zipName) {
-      zip = (await post("/api/zip/start", sealJson({ name: zipName, files: list.length, size: total }))).zip;
+      zip = (await post("/api/zip/start", sealJson({ name: zipName, files: list.length, size: total, ...who() }))).zip;
       row.label(`Sending ${zipName} · ${list.length} file${list.length === 1 ? "" : "s"}`);
     }
     for (const [n, { file, path }] of list.entries()) {
       if (row.cancelled) throw new Error("cancelled");
       if (zipName) row.label(`Sending ${zipName} · ${n + 1} of ${list.length}`);
-      const meta = { name: file.name, mime: file.type, size: file.size, mtime: file.lastModified };
+      const meta = { name: file.name, mime: file.type, size: file.size, mtime: file.lastModified, ...who() };
       if (zip) Object.assign(meta, { zip, path });
       const start = await post("/api/upload/start", sealJson(meta));
       const tid = start.id, size = start.chunk || 4 * 1024 * 1024;
@@ -421,6 +476,96 @@
       await post(`/api/zip/${zip}/finish`, sealJson({ zip }));
     }
   }
+
+  // ---------------- people ----------------
+  const who = () => (has("names") ? { device: DEVICE, by: displayName(), ...(target ? { to: target } : {}) } : {});
+
+  function sendMe() {
+    if (ws && ws.readyState === 1) ws.send(sealJson({ type: "me", device: DEVICE, name: displayName() }));
+  }
+
+  function setPeers(list) {
+    peers = Array.isArray(list) ? list : [];
+    for (const p of peers) names.set(p.id, p.name);
+    if (target && !peers.some((p) => p.id === target && p.online !== false)) {
+      if (target) toast(`${nameOf(target)} left. Sending to everyone.`);
+      target = null;
+    }
+    renderPeople();
+    draw();
+  }
+
+  function renderPeople() {
+    const others = peers.filter((p) => p.id !== DEVICE);
+    const strip = $("people");
+    // Only worth showing when there is a choice: the host plus at least one more phone.
+    const show = has("private") && others.length >= 2;
+    strip.hidden = !show;
+    if (!show) { target = null; $("sendtoHint").hidden = true; ta.placeholder = `Note to ${peer}…`; return; }
+    const chip = (id, label, cls, av) =>
+      `<button type="button" class="person ${cls}" data-id="${esc(id)}" aria-pressed="${String((target || "") === id)}">${av}<span>${esc(label)}</span></button>`;
+    const html = [chip("", "Everyone", "all", `<span class="av">${ICONS.users}</span>`)];
+    for (const p of others) {
+      const a = avatar(p.name, p.id);
+      const face = p.kind === "host" ? (peer === "phone" ? ICONS.phone : ICONS.laptop) : esc(a.ini);
+      html.push(chip(p.id, p.name, (p.kind === "host" ? "host " : "") + (p.online !== false ? "on" : ""), `<span class="av ${p.kind === "host" || a.tone === "accent" ? "" : a.tone}">${face}</span>`));
+    }
+    strip.innerHTML = html.join("");
+    const hint = $("sendtoHint");
+    hint.hidden = !target;
+    if (target) hint.innerHTML = `${ICONS.lock}<span>Only <b>${esc(nameOf(target))}</b> will see what you send</span>`;
+    ta.placeholder = target ? `Private note to ${nameOf(target)}…` : "Note to everyone…";
+  }
+  $("people").addEventListener("click", (e) => {
+    const b = e.target.closest(".person");
+    if (!b) return;
+    target = b.dataset.id || null;
+    if (navigator.vibrate) navigator.vibrate(8);
+    renderPeople();
+  });
+
+  // ---------------- name ----------------
+  function askName() {
+    if (!$("app").hidden && $("nameSheet").hidden) {
+      $("nameInput").value = myName || "";
+      $("nameInput").placeholder = guessName();
+      $("nameSheet").hidden = false;
+      setTimeout(() => $("nameInput").focus(), 300);
+    }
+  }
+  $("nameForm").onsubmit = (e) => {
+    e.preventDefault();
+    myName = $("nameInput").value.trim().slice(0, 40) || guessName();
+    store.set("tonefer.name", myName);
+    $("nameSheet").hidden = true;
+    $("myName").textContent = myName;
+    sendMe();
+    toast(`You're ${myName}`);
+  };
+  $("nameSkip").onclick = () => { myName = myName || guessName(); store.set("tonefer.name", myName); $("nameSheet").hidden = true; sendMe(); };
+  $("nameEdit").onclick = () => { $("help").hidden = true; askName(); };
+
+  // ---------------- delete ----------------
+  let deleting = null;
+  function askDelete(item) {
+    deleting = item;
+    const everyone = has("delete") && opts.isMine(item);
+    $("delEveryone").hidden = !everyone;
+    $("delTitle").textContent = item.kind === "text" ? "Delete this note?" : `Delete ${item.name}?`;
+    $("delText").textContent = everyone
+      ? "Delete for everyone removes it from every phone and the " + peer + ". Delete for me only hides it here."
+      : "This hides it on this phone. Others still have it.";
+    $("delSheet").hidden = false;
+  }
+  const closeDel = () => { $("delSheet").hidden = true; deleting = null; };
+  $("delEveryone").onclick = () => {
+    if (deleting && ws && ws.readyState === 1) ws.send(sealJson({ type: "delete", id: deleting.id }));
+    else toast(`${Peer()} not connected`);
+    closeDel();
+  };
+  $("delMe").onclick = () => { if (deleting) { hide(deleting.id); draw(); toast("Hidden on this phone"); } closeDel(); };
+  $("delCancel").onclick = closeDel;
+  $("delSheet").onclick = (e) => { if (e.target === $("delSheet")) closeDel(); };
 
   // ---------------- speed test (started from the laptop) ----------------
   async function speedTest(bytes) {
@@ -460,6 +605,7 @@
   $("brand").innerHTML = brand();
   $("wBrand").innerHTML = brand();
   $("sendBtn").innerHTML = ICONS.send;
+  $("myName").textContent = displayName();
 
   const k = loadKey();
   if (!k || k.length !== 32) {
