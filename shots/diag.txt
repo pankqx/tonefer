@@ -1,0 +1,60 @@
+installed exe: C:\Program Files\Tonefer\Tonefer.exe
+server ok: True
+
+Rule Name:                            Tonefer
+----------------------------------------------------------------------
+Enabled:                              Yes
+Direction:                            In
+Profiles:                             Private,Public
+Grouping:                             
+LocalIP:                              Any
+RemoteIP:                             Any
+Protocol:                             Any
+Edge traversal:                       No
+Action:                               Allow
+Ok.
+
+
+Name      Id
+----      --
+msedge   972
+msedge  1224
+msedge  1664
+msedge  2020
+msedge  5164
+msedge  6588
+msedge  6676
+msedge  6988
+msedge  7928
+msedge  7972
+msedge  8508
+msedge  8808
+msedge  8812
+msedge  9360
+msedge  9372
+Tonefer 4400
+
+
+
+  TCP    0.0.0.0:8765           0.0.0.0:0              LISTENING       4400
+  TCP    127.0.0.1:8765         127.0.0.1:51863        ESTABLISHED     4400
+  TCP    127.0.0.1:8765         127.0.0.1:60782        ESTABLISHED     4400
+  TCP    127.0.0.1:49949        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:51863        127.0.0.1:8765         ESTABLISHED     8808
+  TCP    127.0.0.1:53978        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:54926        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:56322        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:59338        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:60782        127.0.0.1:8765         ESTABLISHED     8808
+  TCP    127.0.0.1:63334        127.0.0.1:8765         TIME_WAIT       0
+  TCP    127.0.0.1:65401        127.0.0.1:8765         TIME_WAIT       0
+
+
+Name
+----
+_internal
+Tonefer.exe
+unins000.dat
+unins000.exe
+
+
