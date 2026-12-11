@@ -7,3 +7,9 @@ dist/
 
 # Website build output (scripts/build-site.sh)
 _site/
+
+# Added in repo cleanup: keep secrets and junk out of git
+.env
+.env.*
+!.env.example
+.DS_Store
