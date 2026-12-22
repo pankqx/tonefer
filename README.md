@@ -33,9 +33,10 @@ Most phone-to-laptop tools go through someone else's server, need an account, or
 | **Folders and big files** | Send a whole folder as a zip, in either direction. No size limit: everything moves in small encrypted chunks. |
 | **Guest sessions** | A friend scans a separate code to send to your laptop. They see only their own transfers and are cut off when you end the session. |
 | **History** | Every transfer stays in a timeline on both devices until you clear it. |
-| **Android app** | *Share → Tonefer* from any app, automatic discovery, background notifications and a full customisation menu. |
+| **Android app** | *Share → Tonefer* from any app (to the laptop, or to a phone with no app), automatic discovery, background notifications and a full customisation menu. |
 | **Phone to phone** | No laptop? The Android app shows a QR code and any number of phones (iPhones too) scan it with the camera. One room with names, private messages to one person, guest codes, kept history and a Received grid. |
 | **People and privacy** | Every phone has a name. Send to everyone or to one phone only, and delete for everyone or just for you. |
+| **Neatly organised** | A People list shows who sent what. Each person's files go in their own folder, and a phone with no app saves everything one person sent as one zip. Chats open at the newest message, like a messenger. |
 | **Phone backup** | One USB cable, one click: every photo and video on the phone (Camera, WhatsApp, Screenshots, Telegram, Downloads, memory card…) copied or moved to the laptop, sorted by month. Moving deletes a phone file only after its copy passes an MD5 check. Stops and resumes safely. |
 | **Gallery and editor** | Every photo and video on the laptop in one timeline. View, play, delete to Trash, and edit: crop, turn, mirror, light, contrast and colour. Edits save as a copy, or replace the original with the original kept in the Trash. |
 | **Live speedometer** | Measures the real speed of every transfer, plus a one-click speed test. |

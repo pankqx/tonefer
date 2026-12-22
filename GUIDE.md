@@ -163,6 +163,8 @@ After the one-click setup, a session takes **two taps**:
 | Send to one phone only | **Send to** → *Only &lt;name&gt;* (appears with 2 or more phones) | Tap their name at the top; tap **Everyone** to go back |
 | Delete a message | Bin icon (for everyone) | Bin icon → **Delete for everyone** (your own) or **Delete for me** |
 | Keep messages for a while only | Settings → **Keep messages**: forever, 1, 7, 30 or 90 days | Android app: Settings → *Phone to phone* → *Keep messages for* |
+| See who sent what | **People** card under the history: click a person to see only theirs, **Open their folder**, **Forget** | **People** icon at the top → *Show* or *Save all* (Android app: **People** tab in Phone to phone) |
+| Jump to the newest message | Opens there already; if you scrolled up, the round **↓** button shows how many are new | Same, on the page and in the app |
 | See what Tonefer uses on disk | Settings → **Storage** (clear thumbnails or unfinished transfers there) | Android app: Settings → *Storage* |
 
 **Colours.** Tonefer comes in three colour themes, each with a light and a dark version that follows your system: **Moss** (sage and pine, the default), **Klein** (ultramarine and marigold) and **Dusk** (plum, lilac and apricot). The choice is remembered on that device only.
@@ -174,6 +176,10 @@ After the one-click setup, a session takes **two taps**:
 **Several phones at once.** Every phone that scans your laptop's code is in the same room. Each one shows a name (asked the first time; change it under **?**), and a strip of people appears at the top of the phone page. Tap a name to send to that person only: a lock marks private messages, and nobody else's screen shows them. Everyone in the room was given the same key, so keep the room for people you trust and use a guest session for anyone else.
 
 **Deleting.** The bin on a message you sent offers **Delete for everyone** (gone from every phone and the laptop) or **Delete for me** (hidden on that phone only). The laptop can delete anything. If **Deleting a message also moves its file to the Trash** is ticked in Settings, the laptop also moves the file to the system Trash, where you can restore it.
+
+**People and folders.** Everyone who has sent you something is remembered by the name they chose, with what they sent. On the laptop the **People** card lists them (a green dot means connected now); click one to show only their messages and files. With **Save each person's files in their own folder** ticked (the default), what Asha sends lands in `Received/Asha`, so nothing gets mixed up. On a phone with no app, the **People** icon at the top of the page groups everything received by who sent it: **Show** filters the chat, **Save all** downloads all of one person's files as one zip (`Tonefer - Asha - <date>.zip`), so saving is one tap instead of one per photo.
+
+**The chat opens at the newest message**, like a messenger, and stays there while new things arrive. Scroll up to read older ones and it stays where you are; the round **↓** button counts what is new and jumps back down.
 
 Files sent to the laptop are saved in `~/Tonefer/Received`. History is kept on both devices until you clear it, or for as long as Settings → **Keep messages** says.
 
@@ -259,6 +265,8 @@ Everyone who scans the code is in one room. The people strip at the top shows wh
 - Menu ⋮ → **Guest codes**: a separate code for someone who shouldn't be in the room. They only get a private chat with you; **End** cuts them off.
 - Menu ⋮ → **New room code** disconnects everyone and makes a fresh code.
 - From the **Gallery**, select photos → **Send** → *Phones in Phone to phone*.
+- From **any app** (Gallery, Files, WhatsApp…): **Share → Tonefer** asks *My laptop* or *Another phone (no app needed)*. The second starts Phone to phone if needed and shows the code; the other person scans it with their camera and gets the files on the page.
+- **People** lists everyone who has joined, with what they sent and when you last saw them. Tap one for their page; **Send privately** when they are here; **Forget** takes them off the list. Photos you save go into `Pictures/Tonefer/<their name>` (Settings → *Phone to phone* → *A folder for each person*).
 
 The code stays the same next time, so phones that scanned it once reconnect by themselves, and the history is kept (Settings → *Phone to phone* lets you keep messages for 1, 7 or 30 days instead, or clear them). **Stop** ends it; it also stops by itself after 15 minutes with nobody connected. Photos save to `Pictures/Tonefer` if auto-save is on.
 

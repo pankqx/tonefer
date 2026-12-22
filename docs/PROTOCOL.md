@@ -67,6 +67,15 @@ older servers send no `features`, ignore unknown message types and fields, and e
 - The laptop sends privately to one of your own phones with `to: "dev:<device id>"` in its desk
   API; the item gets `from: "host"`.
 
+### People the host remembers
+
+Hosts remember each `{device, name}` they see (from `me` and from upload/zip metas) in
+`contacts.json` (laptop: `~/.tonefer/contacts.json`; Android: the app's storage), with first and last
+seen times and the session. Nothing new goes on the wire for this. With *by person* on (default),
+received files are stored under `Received/<by>/`; guest sessions stay in `Received/Guest <name>/`.
+The laptop's desk API adds `GET /desk/api/people`, `POST /desk/api/people/<id>/open` and
+`DELETE /desk/api/people/<id>` (forget); these are local to the desk, not the phone protocol.
+
 A frame that fails to decrypt closes the socket with code `4001`. Unpairing also closes it with `4001`, and later requests get `401`.
 
 ## Item
