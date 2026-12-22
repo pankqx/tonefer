@@ -268,6 +268,14 @@
         </div>
       </section>
 
+      <section class="win" id="peopleCard">
+        <div class="titlebar"><span class="box" style="background:var(--warm)"></span><span class="title">People</span></div>
+        <div class="content">
+          <p class="small" id="peopleEmpty">Phones that send you something with a name show up here. Their files go in their own folder.</p>
+          <ul class="people-list" id="peopleList"></ul>
+        </div>
+      </section>
+
       <section class="win" id="setCard">
         <div class="titlebar"><span class="box" style="background:var(--accent)"></span><span class="title">Settings</span></div>
         <div class="content">
@@ -281,6 +289,7 @@
               <option value="0">Forever</option><option value="1">1 day</option><option value="7">7 days</option>
               <option value="30">30 days</option><option value="90">90 days</option></select></div>
             <label class="check"><input type="checkbox" id="delFiles"> Deleting a message also moves its file to the Trash</label>
+            <label class="check"><input type="checkbox" id="byPerson"> Save each person's files in their own folder</label>
           </div>
           <div class="label">Storage</div>
           <ul class="storage" id="storage"><li class="small">Measuring…</li></ul>
@@ -321,6 +330,7 @@
       <div class="pane" id="paneTransfers">
         <div class="updatebar" id="updateBar" hidden><span id="updateMsg"></span><button class="btn" id="updateGo">Update now</button><button class="btn ghost" id="updateLater">Later</button></div>
         <div class="searchbar"><input id="search" type="search" placeholder="Search notes and file names…" autocomplete="off"></div>
+        <div class="person-bar" id="personBar" hidden></div>
         <div class="scroll" id="scroll"><div class="timeline" id="timeline"></div></div>
         <div class="asks" id="asks"></div>
         <div class="uploads" id="uploads"></div>

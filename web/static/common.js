@@ -347,6 +347,64 @@
   const fillPalettes = () => { document.querySelectorAll(".palettes").forEach(palettePicker); syncPalettes(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fillPalettes); else fillPalettes();
 
+  /**
+   * Chat-style scrolling, like a messenger: opens at the newest message and stays pinned to the
+   * bottom while photos load and new messages arrive, unless you scrolled up to read. Then a
+   * round "↓" button shows how many new messages are waiting.
+   */
+  function stickyScroll(sc, content) {
+    let pinned = true, unread = 0, ticking = false, lastTop = 0;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "jumpdown";
+    btn.hidden = true;
+    btn.setAttribute("aria-label", "Jump to the newest message");
+    btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square"><path d="M12 5v13M6 12l6 6 6-6"/></svg><b></b>';
+    // A zero-height sticky holder at the end of the scroller keeps the button at its bottom edge.
+    const holder = document.createElement("div");
+    holder.className = "jumpdown-holder";
+    holder.appendChild(btn);
+    sc.appendChild(holder);
+    const atBottom = () => sc.scrollHeight - sc.scrollTop - sc.clientHeight < 80;
+    const show = () => {
+      btn.hidden = pinned;
+      btn.querySelector("b").textContent = unread ? String(unread > 99 ? "99+" : unread) : "";
+      btn.classList.toggle("count", unread > 0);
+    };
+    const bottom = (smooth) => {
+      sc.scrollTo({ top: sc.scrollHeight, behavior: smooth && !reduceMotion ? "smooth" : "auto" });
+      lastTop = sc.scrollTop;
+      pinned = true; unread = 0; show();
+    };
+    sc.addEventListener("scroll", () => {
+      if (ticking) return;
+      ticking = true;
+      requestAnimationFrame(() => {
+        ticking = false;
+        // Only scrolling *up* lets go of the bottom. Content growing underneath (a photo
+        // finishing loading) also moves the bottom away, but that must not unpin.
+        if (atBottom()) { pinned = true; unread = 0; }
+        else if (sc.scrollTop < lastTop - 4) pinned = false;
+        else if (pinned) sc.scrollTop = sc.scrollHeight;
+        lastTop = sc.scrollTop;
+        show();
+      });
+    }, { passive: true });
+    // Photos and videos finish loading after the first draw and make the chat taller:
+    // keep the newest message in view while pinned.
+    if (window.ResizeObserver) new ResizeObserver(() => { if (pinned) { sc.scrollTop = sc.scrollHeight; lastTop = sc.scrollTop; } }).observe(content);
+    btn.onclick = () => bottom(true);
+    return {
+      /** After a redraw: follow if pinned or if forced (you sent it, first open). */
+      update(force, added) {
+        if (force || pinned) bottom(false);
+        else if (added) { unread += added; show(); }
+      },
+      bottom,
+      get pinned() { return pinned; },
+    };
+  }
+
   /** Two-letter initials and a stable colour role for a name, for the people strip. */
   function avatar(name, id) {
     const parts = String(name || "?").trim().split(/\s+/);
@@ -355,5 +413,5 @@
     return { ini, tone: ["accent", "warm", "glow"][h % 3] };
   }
 
-  window.T = { hideLoader, loaderText, mark, brand, ICONS, esc, size, time, copyText, toast, renderTimeline, setPalette, avatar };
+  window.T = { hideLoader, loaderText, mark, brand, ICONS, esc, size, time, copyText, toast, renderTimeline, setPalette, avatar, stickyScroll };
 })();

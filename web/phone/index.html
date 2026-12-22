@@ -112,10 +112,12 @@
     <div id="brand"></div>
     <div class="right">
       <span class="pill" id="status">connecting</span>
+      <button class="round help-btn" id="boxBtn" aria-label="Received, by person" hidden></button>
       <button class="round help-btn" id="helpBtn" aria-label="Instructions">?</button>
     </div>
   </header>
   <div class="people" id="people" hidden aria-label="Send to"></div>
+  <div class="person-bar" id="personBar" hidden></div>
   <div class="offline" id="offline" hidden><b>Can't reach your laptop.</b>Is tonefer running there, and is the laptop still on this phone's hotspot?</div>
   <div class="scroll" id="scroll"><div class="timeline" id="timeline"></div></div>
   <div class="uploads" id="uploads"></div>
@@ -156,6 +158,16 @@
       <div class="palette-row"><b>Colours</b><span class="palettes"></span></div>
       <p class="owner">Developed &amp; owned by <b>K S Pankaj</b></p>
       <button class="btn primary" id="helpOk" style="width:100%">Got it</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="boxSheet" hidden>
+  <div class="win">
+    <div class="titlebar"><span class="box" id="boxClose" role="button" aria-label="Close"></span><span class="title">Received</span></div>
+    <div class="content">
+      <p class="small">Everything sent to you, by person. <i>Save all</i> puts one person's files in a single zip in your Downloads.</p>
+      <ul class="people-list" id="boxList"></ul>
     </div>
   </div>
 </div>

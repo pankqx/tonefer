@@ -183,6 +183,42 @@ def new_item(kind: str, origin: str, **extra) -> dict:
             "ts": int(time.time() * 1000), **extra}
 
 
+class Contacts:
+    """People whose phones told us their name (protocol "names"), kept after they leave, so the
+    laptop can file their things in their own folder and show them on the People card."""
+
+    def __init__(self, path: Path):
+        self.path = path
+        self.people: dict[str, dict] = {}
+        try:
+            self.people = {p["id"]: p for p in json.loads(path.read_text("utf-8")) if p.get("id")}
+        except (ValueError, OSError, TypeError, KeyError):
+            self.people = {}
+
+    def save(self) -> None:
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(list(self.people.values()), ensure_ascii=False), "utf-8")
+        tmp.replace(self.path)
+
+    def seen(self, device: str, name: str, session: str | None = None) -> None:
+        if not device or device == "host":
+            return
+        now = int(time.time() * 1000)
+        p = self.people.get(device)
+        changed = p is None or p.get("name") != name or p.get("session") != session
+        if p is None:
+            p = self.people[device] = {"id": device, "first": now}
+        p.update(name=name, session=session)
+        # Writing on every reconnect is wasteful; a minute of precision is plenty for "last seen".
+        if changed or now - p.get("last", 0) > 60_000:
+            p["last"] = now
+            self.save()
+
+    def forget(self, device: str) -> None:
+        if self.people.pop(device, None) is not None:
+            self.save()
+
+
 def safe_name(name: str) -> str:
     name = Path(name.replace("\\", "/")).name.strip() or "file"
     bad = '<>:"/\\|?*\x00'
@@ -279,6 +315,7 @@ class Tonefer:
         FILES_DIR.mkdir(parents=True, exist_ok=True)
         self.vault = Vault(APP_DIR / "pairing.key")
         self.history = History(APP_DIR / "history.json")
+        self.contacts = Contacts(APP_DIR / "contacts.json")
         self.phones: dict[web.WebSocketResponse, str | None] = {}   # socket -> guest id (None = owner)
         # socket -> {"id": device id, "name": what the person called their phone} (protocol "names")
         self.guests: dict[str, Guest] = {}
@@ -413,6 +450,8 @@ class Tonefer:
         by = str(meta.get("by") or "").strip()[:40]
         if by:
             out["by"] = by
+            if dev:
+                self.contacts.seen(dev, by, sid)
         to = str(meta.get("to") or "")[:32]
         if to and (to == "host" or any(d.get("id") == to for ws, d in self.devices.items() if self.phones.get(ws, "-") == sid)):
             out["to"] = to
@@ -424,10 +463,16 @@ class Tonefer:
                 for g in self.guests.values()]
 
     # ---- where files live ------------------------------------------------ #
-    def recv_dir(self, sid: str | None = None) -> Path:
+    def recv_dir(self, sid: str | None = None, by: str | None = None) -> Path:
+        """Received files go in Received/, guests' in Received/Guest <name>/, and (Settings →
+        Sort by person, on by default) a named phone's in Received/<its name>/."""
         base = Path(self.config.get("received_dir") or FILES_DIR / "Received")
         g = self.guests.get(sid) if sid else None
-        return base / f"Guest {safe_name(g.name)}" if g else base
+        if g:
+            return base / f"Guest {safe_name(g.name)}"
+        if by and self.config.get("by_person", True):
+            return base / safe_name(by)
+        return base
 
     @staticmethod
     def rel(dest: Path) -> str:
@@ -522,6 +567,7 @@ class Tonefer:
                     name = " ".join(str(data.get("name", "")).split())[:40] or "Phone"
                     if dev:
                         self.devices[ws] = {"id": dev, "name": name}
+                        self.contacts.seen(dev, name, sid)
                         await self.announce_peers(sid)
                 elif kind == "delete":
                     await self.phone_delete(ws, sid, str(data.get("id", "")))
@@ -776,7 +822,7 @@ class Tonefer:
                 result["done"] = True
                 if inc.zip is None:
                     await inc.meter.finish()
-                    item = await asyncio.to_thread(self.finish_file, inc, self.recv_dir(inc.sid))
+                    item = await asyncio.to_thread(self.finish_file, inc, self.recv_dir(inc.sid, getattr(inc, "extra", {}).get("by")))
                     await self.publish(item)
                     result["item"] = item["id"]
             return web.json_response(result)
@@ -811,7 +857,7 @@ class Tonefer:
             busy = self.uploads.get(z.owner or "")
             if busy is not None and not busy.done:
                 return web.json_response({"ok": False, "busy": busy.id, "next": busy.next}, status=409)
-            item = await self.finish_zip(z, self.recv_dir(z.sid))
+            item = await self.finish_zip(z, self.recv_dir(z.sid, getattr(z, "extra", {}).get("by")))
         for tid in [t for t, inc in self.uploads.items() if inc.zip is z]:
             self.uploads.pop(tid, None)
         return web.json_response({"ok": True, "item": item["id"]})
@@ -1369,7 +1415,8 @@ class Tonefer:
     def settings_info(self) -> dict:
         return {"name": self.host_name(), "default_name": platform.node() or "Laptop",
                 "history_days": self._int(self.config.get("history_days"), 0),
-                "delete_files": bool(self.config.get("delete_files"))}
+                "delete_files": bool(self.config.get("delete_files")),
+                "by_person": bool(self.config.get("by_person", True))}
 
     @staticmethod
     def folder_size(path: Path) -> tuple[int, int]:
@@ -1418,6 +1465,8 @@ class Tonefer:
             await self.prune_history()
         if "delete_files" in body:
             self.config.set(delete_files=bool(body["delete_files"]))
+        if "by_person" in body:
+            self.config.set(by_person=bool(body["by_person"]))
         return web.json_response(self.settings_info())
 
     async def desk_storage_clear(self, request):
@@ -1593,6 +1642,38 @@ class Tonefer:
         await self.broadcast({"type": "cleared"})
         return web.json_response({"ok": True})
 
+    # ---- people (saved contacts) ---------------------------------------- #
+    def people_info(self) -> list[dict]:
+        online = {d["id"] for d in self.devices.values() if d.get("id")}
+        out = []
+        for p in sorted(self.contacts.people.values(), key=lambda p: -p.get("last", 0)):
+            sent = [i for i in self.history.items if i.get("from") == p["id"]]
+            got = [i for i in self.history.items if i.get("to") == p["id"]]
+            files = [i for i in sent if i.get("kind") == "file"]
+            g = self.guests.get(p.get("session")) if p.get("session") else None
+            folder = self.recv_dir(p.get("session") if g else None, p["name"])
+            out.append({**p, "online": p["id"] in online, "sent": len(sent), "got": len(got),
+                        "files": len(files), "bytes": sum(int(i.get("size") or 0) for i in files),
+                        "photos": sum(1 for i in files if str(i.get("mime", "")).startswith(("image/", "video/"))),
+                        "folder": str(folder), "folder_exists": folder.is_dir(),
+                        "guest": g.name if g else None})
+        return out
+
+    async def desk_people(self, request):
+        return web.json_response({"people": self.people_info()})
+
+    async def desk_person_open(self, request):
+        p = next((x for x in self.people_info() if x["id"] == request.match_info["id"]), None)
+        if not p:
+            raise web.HTTPNotFound(text="Unknown person")
+        folder = Path(p["folder"])
+        reveal(folder if folder.is_dir() else Path(self.config.get("received_dir") or FILES_DIR / "Received"))
+        return web.json_response({"path": str(folder)})
+
+    async def desk_person_forget(self, request):
+        self.contacts.forget(request.match_info["id"])
+        return web.json_response({"people": self.people_info()})
+
     async def desk_open_folder(self, request):
         reveal(FILES_DIR)
         return web.json_response({"path": str(FILES_DIR)})
@@ -1628,6 +1709,9 @@ class Tonefer:
         r.add_post("/desk/api/delete/{id}", self.desk_delete)
         r.add_post("/desk/api/clear", self.desk_clear)
         r.add_post("/desk/api/open-folder", self.desk_open_folder)
+        r.add_get("/desk/api/people", self.desk_people)
+        r.add_post("/desk/api/people/{id}/open", self.desk_person_open)
+        r.add_delete("/desk/api/people/{id}", self.desk_person_forget)
         r.add_post("/desk/api/send-folder", self.desk_send_folder)
         r.add_post("/desk/api/extract/{id}", self.desk_extract)
         r.add_get("/desk/api/gallery", self.desk_gallery)

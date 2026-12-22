@@ -64,15 +64,19 @@
     return item.origin === "laptop" ? `you → ${n || "guest"}` : (n ? `guest · ${n}` : "guest");
   };
   let query = "";
+  let person = null;   // People card: show only what this person sent or got
   $("search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); draw(false); });
 
+  const sticky = T.stickyScroll($("scroll"), $("timeline"));
+  let drawn = 0;
   function draw(scroll = true) {
-    const sc = $("scroll");
-    const nearBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 120;
-    const shown = query ? items.filter((i) => ((i.text || "") + " " + (i.name || "")).toLowerCase().includes(query)) : items;
-    renderTimeline($("timeline"), shown, query && !shown.length
-      ? { ...opts, emptyTitle: "Nothing found", emptyText: "No note or file name matches your search." } : opts);
-    if (scroll || nearBottom) sc.scrollTop = sc.scrollHeight;
+    let shown = query ? items.filter((i) => ((i.text || "") + " " + (i.name || "")).toLowerCase().includes(query)) : items;
+    if (person) shown = shown.filter((i) => i.from === person || i.to === person);
+    renderTimeline($("timeline"), shown, (query || person) && !shown.length
+      ? { ...opts, emptyTitle: "Nothing found", emptyText: person ? "Nothing from or to this person yet." : "No note or file name matches your search." } : opts);
+    // Newest at the bottom, like a messenger. A search keeps your place.
+    sticky.update(scroll && !query || !drawn, Math.max(0, shown.length - drawn));
+    drawn = shown.length;
   }
 
 
@@ -171,9 +175,12 @@
         setPresence(m.phones);
         if (m.guests) setGuests(m.guests);
         if (m.people) setPeople(m.people);
+        refreshPeople();
       } else if (m.type === "item") {
+        if (items.some((i) => i.id === m.item.id)) return;
         items.push(m.item);
-        draw();
+        draw(m.item.origin === "laptop" && !m.item.session);
+        if (m.item.from) refreshPeople();
         if (m.item.origin === "phone" && m.item.kind === "file") askWhere(m.item);
         if (m.item.origin === "phone") {
           if (!$("paneHelp").hidden) showTab("transfers");
@@ -438,6 +445,7 @@
     $("laptopName").placeholder = d.default_name;
     $("histDays").value = String(d.history_days);
     $("delFiles").checked = d.delete_files;
+    $("byPerson").checked = d.by_person;
     drawStorage(d.storage);
   }
   const setSetting = async (body) => {
@@ -454,6 +462,66 @@
       toast(e.target.value === "0" ? "Messages are kept until you delete them" : `Messages older than ${e.target.selectedOptions[0].text} are removed`);
   };
   $("delFiles").onchange = (e) => setSetting({ delete_files: e.target.checked });
+  $("byPerson").onchange = async (e) => {
+    if (await setSetting({ by_person: e.target.checked }))
+      toast(e.target.checked ? "New files from each person go in their own folder" : "New files go straight in Received");
+  };
+
+  // ---- people: everyone who sent you something with a name ----
+  let peopleList = [];
+  const ago = (ms) => {
+    const s = (Date.now() - ms) / 1000;
+    if (s < 90) return "just now";
+    if (s < 3600) return `${Math.round(s / 60)} min ago`;
+    if (s < 86400) return `${Math.round(s / 3600)} h ago`;
+    return new Date(ms).toLocaleDateString([], { day: "numeric", month: "short" });
+  };
+  async function loadPeople() {
+    try { peopleList = (await (await fetch("/desk/api/people")).json()).people; } catch (_) { return; }
+    peopleList.forEach((p) => { deviceNames[p.id] = p.name; });
+    drawPeople();
+  }
+  let peopleTimer;
+  const refreshPeople = () => { clearTimeout(peopleTimer); peopleTimer = setTimeout(loadPeople, 400); };
+  function drawPeople() {
+    $("peopleEmpty").hidden = peopleList.length > 0;
+    $("peopleList").innerHTML = peopleList.map((p) => {
+      const a = T.avatar(p.name, p.id);
+      const what = [p.photos ? `${p.photos} photo${p.photos === 1 ? "" : "s"}` : "", p.files - p.photos ? `${p.files - p.photos} file${p.files - p.photos === 1 ? "" : "s"}` : "",
+        p.sent - p.files ? `${p.sent - p.files} note${p.sent - p.files === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "nothing yet";
+      return `<li data-id="${T.esc(p.id)}" class="${person === p.id ? "on" : ""}" title="Show only ${T.esc(p.name)}">
+        <span class="av ${a.tone === "accent" ? "" : a.tone} ${p.online ? "on" : ""}">${T.esc(a.ini)}</span>
+        <b>${T.esc(p.name)}${p.guest ? " · guest" : ""}</b><span class="n">${p.bytes ? T.size(p.bytes) : ""}</span>
+        <small>${p.online ? "here now" : ago(p.last)} · ${what}</small></li>`;
+    }).join("");
+    drawPersonBar();
+  }
+  function drawPersonBar() {
+    const p = peopleList.find((x) => x.id === person);
+    $("personBar").hidden = !p;
+    if (!p) return;
+    $("personBar").innerHTML = `<span class="grow">Showing <b>${T.esc(p.name)}</b>: what they sent you and what you sent only to them</span>
+      ${p.folder_exists ? '<button class="btn ghost" data-act="open">Open their folder</button>' : ""}
+      <button class="btn ghost" data-act="forget">Forget</button><button class="btn" data-act="all">Show everyone</button>`;
+  }
+  $("peopleList").addEventListener("click", (e) => {
+    const li = e.target.closest("li[data-id]");
+    if (!li) return;
+    person = person === li.dataset.id ? null : li.dataset.id;
+    if (window.innerWidth < 900) showTab("transfers");
+    drawPeople();
+    draw();
+  });
+  $("personBar").addEventListener("click", async (e) => {
+    const b = e.target.closest("[data-act]");
+    if (!b || !person) return;
+    if (b.dataset.act === "open") await fetch(`/desk/api/people/${person}/open`, { method: "POST" });
+    else if (b.dataset.act === "forget") {
+      const r = await fetch(`/desk/api/people/${person}`, { method: "DELETE" });
+      if (r.ok) { peopleList = (await r.json()).people; person = null; drawPeople(); draw(); toast("Forgotten. Their messages and files stay."); }
+    } else { person = null; drawPeople(); draw(); }
+  });
+  loadPeople();
   function drawStorage(rows) {
     const max = Math.max(1, ...rows.filter((r) => r.id !== "disk").map((r) => r.bytes));
     $("storage").innerHTML = rows.map((r) => {
@@ -724,7 +792,11 @@
     }
     try { localStorage.setItem("tonefer.tab", name); } catch (_) {}
     document.body.classList.toggle("wide", name === "gallery" || name === "backup");
-    if (name === "transfers") ta.focus();
+    if (name === "transfers") {
+      ta.focus();
+      // The chat had no height while hidden: land on the newest message again.
+      requestAnimationFrame(() => sticky.update(false, 0));
+    }
     if (name === "gallery" && window.Gallery) window.Gallery.show();
     if (window.PhoneBackup) window.PhoneBackup.visible(name === "backup");
   }

@@ -57,7 +57,10 @@
 
   // What the other side supports (from hello), who is connected, and who we're sending to.
   let features = [], peers = [], target = null;
-  const names = new Map(); // device id -> last known name, so old messages keep their sender's name
+  let person = null;   // Received sheet: show only one sender
+  // device id -> last known name, kept in this browser so old messages keep their sender's name
+  const names = new Map(Object.entries(JSON.parse(store.get("tonefer.names", "{}") || "{}")));
+  const keepNames = () => store.set("tonefer.names", JSON.stringify(Object.fromEntries([...names].slice(-200))));
   const has = (f) => features.includes(f);
   const nameOf = (id) => (id === DEVICE ? "you" : names.get(id) || "someone");
 
@@ -276,12 +279,17 @@
     },
   };
 
+  const sticky = T.stickyScroll($("scroll"), $("timeline"));
+  let drawn = 0;
   function draw(force) {
-    const sc = $("scroll");
-    const near = sc.scrollHeight - sc.scrollTop - sc.clientHeight < 140;
-    for (const i of items) if (i.from && i.by) names.set(i.from, i.by);
-    renderTimeline($("timeline"), items.filter((i) => !hidden.has(i.id)), opts);
-    if (force || near) sc.scrollTop = sc.scrollHeight;
+    let learned = false;
+    for (const i of items) if (i.from && i.by && names.get(i.from) !== i.by) { names.set(i.from, i.by); learned = true; }
+    if (learned) keepNames();
+    drawBox();
+    const shown = items.filter((i) => !hidden.has(i.id) && (!person || i.from === person || i.to === person));
+    renderTimeline($("timeline"), shown, opts);
+    sticky.update(force || !drawn, Math.max(0, shown.length - drawn));
+    drawn = shown.length;
   }
 
   let offlineTimer;
@@ -319,10 +327,12 @@
           applyPeer();
         }
         status((m.host || peer) + (m.guest ? " · guest" : ""), true);
+        if (m.host) names.set("host", m.host);
         if (m.guest) opts.emptyText = "You're a guest on this laptop. Send a note, photos or files; only you and the laptop's owner see them.";
         draw(true);
       } else if (m.type === "item") {
         if (items.some((i) => i.id === m.item.id)) return;
+        if (m.item.from === "host" && m.item.by) names.set("host", m.item.by);
         items.push(m.item);
         const mine = opts.isMine(m.item);
         draw(mine);
@@ -487,6 +497,7 @@
   function setPeers(list) {
     peers = Array.isArray(list) ? list : [];
     for (const p of peers) names.set(p.id, p.name);
+    keepNames();
     if (target && !peers.some((p) => p.id === target && p.online !== false)) {
       if (target) toast(`${nameOf(target)} left. Sending to everyone.`);
       target = null;
@@ -566,6 +577,130 @@
   $("delMe").onclick = () => { if (deleting) { hide(deleting.id); draw(); toast("Hidden on this phone"); } closeDel(); };
   $("delCancel").onclick = closeDel;
   $("delSheet").onclick = (e) => { if (e.target === $("delSheet")) closeDel(); };
+
+  // ---------------- received, by person ----------------
+  // Everything others sent this phone, grouped by who sent it. "Show" narrows the chat to one
+  // person; "Save all" downloads their files as one zip, so nothing lands loose in Downloads.
+  const senderOf = (i) => i.from || (i.origin === "laptop" ? "host" : "phone");
+  const senderName = (id) => (id === "host" ? (names.get("host") || Peer()) : id === "phone" ? "Phone" : nameOf(id));
+  function groups() {
+    const map = new Map();
+    for (const i of items) {
+      if (opts.isMine(i) || hidden.has(i.id)) continue;
+      const id = senderOf(i);
+      const g = map.get(id) || { id, items: [], files: [], bytes: 0 };
+      g.items.push(i);
+      if (i.kind === "file") { g.files.push(i); g.bytes += i.size || 0; }
+      map.set(id, g);
+    }
+    return [...map.values()].sort((a, b) => b.items[b.items.length - 1].ts - a.items[a.items.length - 1].ts);
+  }
+  let seenCount = Number(store.get("tonefer.seen", "0")) || 0;
+  function drawBox() {
+    const gs = groups();
+    const total = gs.reduce((n, g) => n + g.items.length, 0);
+    const btn = $("boxBtn");
+    btn.hidden = !gs.length;
+    btn.innerHTML = ICONS.users + (total > seenCount ? '<span class="dot"></span>' : "");
+    if ($("boxSheet").hidden) return;
+    $("boxList").innerHTML = gs.map((g) => {
+      const name = senderName(g.id), a = avatar(name, g.id);
+      const photos = g.files.filter((f) => /^(image|video)\//.test(f.mime || "")).length;
+      const what = [photos && `${photos} photo${photos === 1 ? "" : "s"}`, g.files.length - photos && `${g.files.length - photos} file${g.files.length - photos === 1 ? "" : "s"}`,
+        g.items.length - g.files.length && `${g.items.length - g.files.length} note${g.items.length - g.files.length === 1 ? "" : "s"}`].filter(Boolean).join(" · ");
+      const online = g.id === "host" || peers.some((p) => p.id === g.id);
+      return `<li data-id="${esc(g.id)}"><span class="av ${a.tone === "accent" ? "" : a.tone} ${online ? "on" : ""}">${g.id === "host" ? (peer === "phone" ? ICONS.phone : ICONS.laptop) : esc(a.ini)}</span>
+        <b>${esc(name)}</b><span class="n">${g.bytes ? T.size(g.bytes) : ""}</span><small>${what}</small>
+        <div class="acts2"><button class="btn ghost" data-act="show">Show</button>${g.files.length ? `<button class="btn primary" data-act="zip">Save all (${g.files.length})</button>` : ""}</div></li>`;
+    }).join("");
+  }
+  $("boxBtn").onclick = () => {
+    $("boxSheet").hidden = false;
+    seenCount = groups().reduce((n, g) => n + g.items.length, 0);
+    store.set("tonefer.seen", String(seenCount));
+    drawBox();
+  };
+  $("boxClose").onclick = () => { $("boxSheet").hidden = true; };
+  $("boxSheet").onclick = (e) => { if (e.target === $("boxSheet")) $("boxSheet").hidden = true; };
+  $("boxList").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-act]"), li = e.target.closest("li[data-id]");
+    if (!b || !li) return;
+    const g = groups().find((x) => x.id === li.dataset.id);
+    if (!g) return;
+    if (b.dataset.act === "show") { showPerson(g.id); $("boxSheet").hidden = true; }
+    else saveAll(g, b);
+  });
+  function showPerson(id) {
+    person = id;
+    const bar = $("personBar");
+    bar.hidden = !id;
+    if (id) bar.innerHTML = `<span class="grow">Showing <b>${esc(senderName(id))}</b></span><button class="btn ghost" id="personAll">Show everyone</button>`;
+    if (id) $("personAll").onclick = () => showPerson(null);
+    drawn = 0;
+    draw(true);
+  }
+
+  async function saveAll(g, btn) {
+    const total = g.files.reduce((n, f) => n + (f.size || 0), 0);
+    if (total > 1.5e9) return toast("That's over 1.5 GB: too big for a browser zip. Save the files one by one, or use the Android app.");
+    btn.disabled = true;
+    const entries = [], used = new Set();
+    try {
+      for (let k = 0; k < g.files.length; k++) {
+        const f = g.files[k];
+        btn.textContent = `Getting ${k + 1} of ${g.files.length}…`;
+        const blob = await (await fetch(await fetchFile(f))).blob();
+        let name = f.name || "file", n = 1;
+        while (used.has(name.toLowerCase())) name = (f.name || "file").replace(/(\.[^.]*)?$/, ` (${n++})$1`);
+        used.add(name.toLowerCase());
+        entries.push({ name, data: new Uint8Array(await blob.arrayBuffer()), ts: f.ts });
+      }
+      btn.textContent = "Packing…";
+      const zip = makeZip(entries);
+      const a = document.createElement("a");
+      const who = senderName(g.id).replace(/[\\/:*?"<>|]+/g, "_");
+      a.href = URL.createObjectURL(zip);
+      a.download = `Tonefer - ${who} - ${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      toast(`Saved ${entries.length} file${entries.length === 1 ? "" : "s"} from ${senderName(g.id)}`);
+    } catch (e) {
+      toast("Couldn't save all: " + e.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = `Save all (${g.files.length})`;
+    }
+  }
+
+  /** A plain zip (stored, no compression: photos and videos don't shrink anyway). */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(d) { let c = 0xffffffff; for (let i = 0; i < d.length; i++) c = CRC[(c ^ d[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+  function makeZip(entries) {
+    const enc = new TextEncoder(), parts = [], central = [];
+    let offset = 0;
+    for (const e of entries) {
+      const name = enc.encode(e.name), crc = crc32(e.data), d = new Date(e.ts || Date.now());
+      const time = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+      const date = ((Math.max(1980, d.getFullYear()) - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+      const h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+      h.setUint16(10, time, true); h.setUint16(12, date, true); h.setUint32(14, crc, true);
+      h.setUint32(18, e.data.length, true); h.setUint32(22, e.data.length, true); h.setUint16(26, name.length, true);
+      parts.push(h, name, e.data);
+      const c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(12, time, true); c.setUint16(14, date, true); c.setUint32(16, crc, true);
+      c.setUint32(20, e.data.length, true); c.setUint32(24, e.data.length, true); c.setUint16(28, name.length, true);
+      c.setUint32(42, offset, true);
+      central.push(c, name);
+      offset += 30 + name.length + e.data.length;
+    }
+    const size = central.reduce((n, x) => n + x.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+    end.setUint32(12, size, true); end.setUint32(16, offset, true);
+    return new Blob([...parts, ...central, end], { type: "application/zip" });
+  }
 
   // ---------------- speed test (started from the laptop) ----------------
   async function speedTest(bytes) {

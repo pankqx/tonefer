@@ -557,3 +557,42 @@ mark, .hl { background: var(--accent-soft); color: var(--ink); padding: 1px .4em
 .storage li small button { margin-left: auto; padding: 2px 8px; font-size: 11.5px; }
 .storage .bar { grid-column: 1 / -1; height: 4px; background: var(--sunk); }
 .storage .bar i { display: block; height: 100%; background: var(--accent); transition: width .6s cubic-bezier(.2, .8, .2, 1); }
+
+/* "jump to newest" button over a chat */
+.jumpdown-holder { position: sticky; bottom: 0; height: 0; z-index: 5; }
+.jumpdown {
+  position: absolute; right: 0; bottom: 12px; width: 42px; height: 42px;
+  display: grid; place-items: center; border: 1px solid var(--line-strong); background: var(--panel); color: var(--ink);
+  border-radius: 50%; cursor: pointer; box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+  animation: pop .25s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+.jumpdown svg { width: 18px; height: 18px; }
+.jumpdown b { position: absolute; top: -6px; right: -6px; min-width: 20px; height: 20px; padding: 0 5px; display: none; place-items: center;
+  font-size: 11px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: 10px; }
+.jumpdown.count b { display: grid; }
+.jumpdown[hidden] { display: none; }
+
+/* People card and the "showing one person" bar */
+.people-list { list-style: none; margin: 0; padding: 0; }
+.people-list li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 10px; align-items: center; padding: 9px 6px; border-bottom: 1px dashed var(--line-strong); cursor: pointer; transition: background .15s; }
+.people-list li:hover, .people-list li.on { background: var(--accent-soft); }
+.people-list .av { grid-row: span 2; width: 30px; height: 30px; display: grid; place-items: center; font-size: 11.5px; font-weight: 600; position: relative;
+  background: var(--accent); color: var(--accent-ink); }
+.people-list .av.warm { background: var(--warm); color: var(--warm-ink); }
+.people-list .av.glow { background: var(--glow); color: var(--ink); }
+.people-list .av::after { content: ""; position: absolute; right: -3px; bottom: -3px; width: 9px; height: 9px; background: var(--line-strong); border: 2px solid var(--panel); }
+.people-list .av.on::after { background: var(--accent); }
+.people-list b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people-list small { color: var(--muted); font-size: 11.5px; }
+.people-list .n { grid-row: span 2; font-size: 11.5px; color: var(--muted); text-align: right; }
+.person-bar { display: flex; align-items: center; gap: 10px; padding: 8px 26px; font-size: 12.5px; border-bottom: 1px solid var(--line); background: var(--accent-soft); animation: pop .25s ease-out; }
+.person-bar[hidden] { display: none; }
+.person-bar b { font-weight: 600; }
+.person-bar .grow { flex: 1; }
+
+.people-list li .acts2 { grid-column: 1 / -1; display: flex; gap: 8px; margin-top: 6px; }
+.people-list li .acts2 .btn { flex: 1; justify-content: center; padding: 7px 8px; font-size: 12px; }
+#boxBtn svg { width: 17px; height: 17px; }
+#boxBtn .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; background: var(--warm); border-radius: 50%; }
+#boxBtn { position: relative; }
+#boxBtn[hidden] { display: none; }
