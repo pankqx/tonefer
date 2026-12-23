@@ -24,6 +24,7 @@ import struct
 import subprocess
 import sys
 import time
+import unicodedata
 import uuid
 import webbrowser
 from io import BytesIO
@@ -56,6 +57,8 @@ PORT = int(os.environ.get("TONEFER_PORT", "8765"))
 WEB = Path(__file__).resolve().parent / "web"
 MAX_FILE = 512 * 1024 * 1024  # cap for the old single-request upload; chunked transfers have none
 PARTIAL = APP_DIR / "partial"
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "
+       "media-src 'self' blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
 
 
@@ -221,7 +224,11 @@ class Contacts:
 
 
 def safe_name(name: str) -> str:
-    name = Path(name.replace("\\", "/")).name.strip() or "file"
+    name = Path(name.replace("\\", "/")).name.strip()
+    # Invisible characters can disguise a file's real ending; "." and ".." aren't names.
+    name = "".join(c for c in name if unicodedata.category(c) != "Cf")
+    if not name.strip(". "):
+        name = "file"
     bad = '<>:"/\\|?*\x00'
     name = "".join("_" if c in bad or ord(c) < 32 else c for c in name)
     return name[:180]
@@ -505,13 +512,18 @@ class Tonefer:
             host = (request.host or "").rsplit(":", 1)[0]
             if request.remote not in ("127.0.0.1", "::1") or host not in LOCAL_HOSTS:
                 raise web.HTTPForbidden(text="The laptop view is only available on this computer.")
-            # Web pages from other sites can still aim requests at 127.0.0.1; browsers label
-            # those with their Origin, so anything not from the laptop view itself is refused.
+            # Web pages from other sites can still aim requests at 127.0.0.1. Browsers label those,
+            # so only the laptop view itself gets through. "null" is what a sandboxed frame on any
+            # website sends, so it counts as foreign too.
             origin = request.headers.get("Origin")
-            if origin and origin != "null":
-                from urllib.parse import urlsplit
-                if (urlsplit(origin).hostname or "") not in LOCAL_HOSTS | {"::1"}:
-                    raise web.HTTPForbidden(text="Requests from other websites aren't allowed.")
+            if origin and origin != f"http://{request.host}":
+                raise web.HTTPForbidden(text="Requests from other websites aren't allowed.")
+            if request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site") and request.path not in ("/desk", "/desk/"):
+                raise web.HTTPForbidden(text="Requests from other websites aren't allowed.")
+        elif request.path.startswith("/n/"):
+            # Only the Android app talks here. A browser always says where a request comes from.
+            if "Origin" in request.headers or "Sec-Fetch-Site" in request.headers:
+                raise web.HTTPForbidden(text="Only for the Tonefer app.")
         elif request.path.startswith("/api") or request.path == "/ws":
             token = request.headers.get("X-Tonefer-Token") or request.query.get("t", "")
             if secrets_equal(token, self.vault.token):
@@ -527,7 +539,9 @@ class Tonefer:
             return resp
         resp.headers["Cache-Control"] = "no-store"
         resp.headers["X-Content-Type-Options"] = "nosniff"
-        resp.headers["Referrer-Policy"] = "no-referrer"
+        # Only our own scripts run, and no other site can frame the page (to trick a click on Accept).
+        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers["Referrer-Policy"] = "same-origin" if request.path.startswith("/desk") else "no-referrer"
         return resp
 
     # ---- phone side ----------------------------------------------------- #
