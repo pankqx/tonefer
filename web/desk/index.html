@@ -192,6 +192,16 @@
 
   <div class="desk">
     <div class="stack">
+      <section class="win" id="askCard" role="alertdialog" aria-labelledby="askTitle" hidden>
+        <div class="titlebar"><span class="box" style="background:var(--accent)"></span><span class="title">A phone wants to connect</span></div>
+        <div class="content">
+          <p id="askTitle"></p>
+          <p class="ask-code" id="askCode"></p>
+          <p class="small">Accept only if the phone shows the same number. It can then send to this laptop and see this history, like a phone that scanned the code.</p>
+          <div class="ask-acts"><button class="btn" id="askNo">Decline</button><button class="btn primary" id="askYes">Accept</button></div>
+        </div>
+      </section>
+
       <section class="win" id="pairCard">
         <div class="titlebar"><span class="box"></span><span class="title">Pair a phone</span></div>
         <div class="content">
@@ -514,7 +524,8 @@
                   <li><b>Same Wi‑Fi:</b> any network both devices are on also works.</li>
                 </ul>
               </li>
-              <li><b>Scan the code.</b> Point the phone camera at the QR code in the <i>Pair a phone</i> window, then open the link. If scanning fails, type the address shown under the code into Chrome.</li>
+              <li><b>With the Android app:</b> open Tonefer on the phone while this window is open. The laptop appears under <i>Nearby</i>. Tap it, check the number, press <i>Accept</i> here. No code to scan.</li>
+              <li><b>Or scan the code.</b> Point the phone camera at the QR code in the <i>Pair a phone</i> window, then open the link. If scanning fails, type the address shown under the code into Chrome.</li>
               <li><b>Keep it handy.</b> In Chrome on the phone, choose ⋮ → <i>Add to Home screen</i>. Or install the Android app (section 04).</li>
             </ol>
             <p class="note">You only pair once. The code updates itself if the laptop changes network.</p>
@@ -576,7 +587,8 @@
             <h2><span>04</span> Android app</h2>
             <p>The Android app adds what a web page can't:</p>
             <ul class="ticks">
-              <li><b>Share → Tonefer</b> from Gallery, Files or any app: to the laptop, or to another phone that has no app (it scans a code).</li>
+              <li><b>Share → Tonefer</b> from Gallery, Files or any app: to the laptop or to someone nearby.</li>
+              <li><b>Phone to phone:</b> open the app on both phones, tap a username, accept once. No laptop needed.</li>
               <li>Finds the laptop automatically, even when its address changes.</li>
               <li>Stays connected in the background, with notifications.</li>
               <li>Options for colours, light or dark, auto-saving photos, auto-copying notes and image quality.</li>

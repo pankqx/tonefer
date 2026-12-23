@@ -37,6 +37,7 @@ import qrcode
 import qrcode.image.svg
 import backup as bk
 import gallery as gal
+import nearby as nb
 import transfer as tx
 import update as up
 from aiohttp import WSMsgType, web
@@ -334,6 +335,8 @@ class Tonefer:
         self.hotspot_status = ""
         self.downloads = 0   # laptop → phone streams in flight
         self.gallery = gal.Gallery(APP_DIR, self.config)
+        self.port = PORT
+        self.nearby = nb.Nearby(self)
         self.loop: asyncio.AbstractEventLoop | None = None
         self.backup = bk.Backup(self.config, FILES_DIR / "Phone backup", on_done=self._backup_done)
         self.thumb_slots = asyncio.Semaphore(4)
@@ -1696,6 +1699,7 @@ class Tonefer:
         r.add_get("/api/upload/{tid}", self.phone_upload_state)
         r.add_post("/api/upload/{tid}/{index}", self.phone_upload_chunk)
         r.add_delete("/api/upload/{tid}", self.phone_upload_cancel)
+        self.nearby.routes(r)
         r.add_get("/desk", self.desk_index)
         r.add_get("/desk/ws", self.desk_ws)
         r.add_post("/desk/api/text", self.desk_text)
@@ -1747,6 +1751,7 @@ class Tonefer:
             _app["awake"] = asyncio.create_task(self.stay_awake())
             _app["updates"] = asyncio.create_task(self.update_watcher())
             _app["version"] = asyncio.create_task(self.version_watcher())
+            _app["nearby"] = asyncio.create_task(self.nearby.announce())
 
         async def stop_watcher(_app):
             self.backup.stop.set()
@@ -1755,6 +1760,7 @@ class Tonefer:
             _app["awake"].cancel()
             _app["updates"].cancel()
             _app["version"].cancel()
+            _app["nearby"].cancel()
 
         app.on_startup.append(start_watcher)
         app.on_cleanup.append(stop_watcher)

@@ -126,6 +126,8 @@ nmcli connection modify "Your Hotspot Name" connection.autoconnect yes connectio
 
 ## 4. Pair your phone
 
+**With the Android app:** open Tonefer on both, on the same network. The laptop appears under *Nearby* on the phone. Tap it, check that both show the same four digits, and press **Accept** on the laptop. **Or scan the code:**
+
 You only do this once per phone.
 
 1. Connect the phone and laptop (section 6). The phone hotspot is the simplest way.
@@ -250,11 +252,24 @@ The Android app (repository **tonefer-android**) adds:
 - **Customisation:** colours (Moss, Klein or Dusk), light or dark, text size, auto-save photos, auto-copy notes, image quality, notifications
 - **Phone to phone:** a QR code that any other phone scans to swap files directly, no laptop
 
-### Phone to phone (no laptop)
+### Phone to phone (both have the app)
 
-The Android app can connect phones directly, as many as you like. The other phones need no app: any camera and browser will do, iPhone included.
+1. Put both phones on the same Wi‑Fi. No Wi‑Fi? Turn on one phone's hotspot and join it from the other. It doesn't need internet.
+2. Open Tonefer on both. Each sees the other's **username** under *Nearby*.
+3. Tap the name. Both phones show the same four digits; the other person taps **Accept**. This happens once per person.
+4. Tap **+** (or **Send** on the first screen) and pick photos, videos, files, a folder, apps, music or contacts. **Select all** works for a day, an album or a whole list.
 
-1. On the Android phone, turn on the **hotspot**, then open Tonefer → menu ⋮ → **Phone to phone** → **Start**. (Before pairing with a laptop, the button is on the welcome screen.)
+Everything arrives by itself: photos and videos in the gallery under `Pictures/Tonefer/<their name>` and `Movies/Tonefer/<their name>`, the rest in `Download/Tonefer/<their name>`. If the connection drops, the transfer carries on where it stopped. The history with each person stays until you clear it (chat menu ⋮).
+
+- **Pack into one zip** sends everything as a single file, which the other phone can unzip in Tonefer. It keeps things together; photos and videos don't get smaller, because they are compressed already.
+- **Share → Tonefer** from any app → *Someone nearby* → tap who gets it.
+- **Give Tonefer to a friend** (menu ⋮): they scan the code, download the app from your phone and install it.
+- You are visible while Tonefer is open, and for a minute or two after. Both people need it open to connect or send.
+- Someone doesn't show up? College, office and café networks often stop devices from seeing each other. Use a hotspot there.
+
+### iPhone, or a phone without the app
+
+1. On the Android phone, turn on the **hotspot**, then open Tonefer → menu ⋮ → **Send with a QR code** → **Start**.
 2. On each other phone, **join that hotspot** in Wi‑Fi settings.
 3. Point the phone's **camera** at the code and tap the link. The Tonefer page opens, asks for a name and says *Connected*.
 
@@ -264,8 +279,6 @@ Everyone who scans the code is in one room. The people strip at the top shows wh
 - **Received** shows every photo and video the others sent, in a grid that opens in the reels viewer.
 - Menu ⋮ → **Guest codes**: a separate code for someone who shouldn't be in the room. They only get a private chat with you; **End** cuts them off.
 - Menu ⋮ → **New room code** disconnects everyone and makes a fresh code.
-- From the **Gallery**, select photos → **Send** → *Phones in Phone to phone*.
-- From **any app** (Gallery, Files, WhatsApp…): **Share → Tonefer** asks *My laptop* or *Another phone (no app needed)*. The second starts Phone to phone if needed and shows the code; the other person scans it with their camera and gets the files on the page.
 - **People** lists everyone who has joined, with what they sent and when you last saw them. Tap one for their page; **Send privately** when they are here; **Forget** takes them off the list. Photos you save go into `Pictures/Tonefer/<their name>` (Settings → *Phone to phone* → *A folder for each person*).
 
 The code stays the same next time, so phones that scanned it once reconnect by themselves, and the history is kept (Settings → *Phone to phone* lets you keep messages for 1, 7 or 30 days instead, or clear them). **Stop** ends it; it also stops by itself after 15 minutes with nobody connected. Photos save to `Pictures/Tonefer` if auto-save is on.

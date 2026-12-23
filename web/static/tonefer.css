@@ -596,3 +596,10 @@ mark, .hl { background: var(--accent-soft); color: var(--ink); padding: 1px .4em
 #boxBtn .dot { position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; background: var(--warm); border-radius: 50%; }
 #boxBtn { position: relative; }
 #boxBtn[hidden] { display: none; }
+
+/* a phone nearby asks to connect */
+#askCard { border-color: var(--accent); }
+#askCard[hidden] { display: none; }
+.ask-code { font-size: 34px; font-weight: 600; letter-spacing: .24em; text-indent: .24em; text-align: center; padding: 12px 0; margin: 12px 0; background: var(--accent-soft); }
+.ask-acts { display: flex; gap: 8px; margin-top: 14px; }
+.ask-acts .btn { flex: 1; justify-content: center; }

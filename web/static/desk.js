@@ -154,6 +154,26 @@
   $("copyAddr").onclick = async () => toast((await copyText("http://" + $("addr").textContent)) ? "Address copied" : "Copy failed");
   $("copyFix").onclick = async () => toast((await copyText($("fwFix").textContent)) ? "Copied. Paste it in a terminal" : "Copy failed");
 
+  // ---- a phone nearby asks to connect ----
+  let asks = [];
+  function showAsk() {
+    const a = asks[0];
+    $("askCard").hidden = !a;
+    if (!a) return;
+    $("askTitle").textContent = `${a.name} is asking to connect to this laptop.`;
+    $("askCode").textContent = a.code;
+    $("askCard").scrollIntoView({ block: "nearest" });
+  }
+  async function answerAsk(yes) {
+    const a = asks.shift();
+    showAsk();
+    if (!a) return;
+    const r = await fetch("/desk/api/connect", { method: "POST", body: JSON.stringify({ id: a.id, yes }) });
+    toast(!r.ok ? `${a.name} stopped asking` : yes ? `${a.name} is connected` : "Declined");
+  }
+  $("askYes").onclick = () => answerAsk(true);
+  $("askNo").onclick = () => answerAsk(false);
+
   // ---- live connection ----
   function connect() {
     ws = new WebSocket(`ws://${location.host}/desk/ws`);
@@ -198,6 +218,13 @@
         updating(m);
       } else if (m.type === "zipping") {
         zipping(m);
+      } else if (m.type === "connect") {
+        asks = asks.filter((a) => a.id !== m.id).concat(m);
+        showAsk();
+        ping();
+      } else if (m.type === "connect-gone") {
+        asks = asks.filter((a) => a.id !== m.id);
+        showAsk();
       } else if (m.type === "notice") {
         toast(m.text);
         loadPair(true);

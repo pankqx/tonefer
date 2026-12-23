@@ -153,3 +153,15 @@ pairs by scanning its code with the camera; no app is needed there. Differences:
   items, and only a private chat with the host phone.
 - History is kept in the app's storage (`history.json`) unless the owner turns it off. Files the host
   offered are remembered by a reference (`ref`) and read again from where they are.
+
+## Nearby
+
+The Android apps find and talk to each other directly with their own small protocol, described in
+[docs/NEARBY.md](https://github.com/pankqx/tonefer-android/blob/main/docs/NEARBY.md) of the Android repo. The laptop (`nearby.py`) takes part in finding and connecting only:
+
+- While a laptop view is open, it broadcasts its name to UDP port 8767 and answers `POST /n/who`.
+- `/n/hello`, `/n/reveal`, `/n/answer`, `/n/drop` run the key exchange. The laptop view shows the four
+  digits and *Accept*; `POST /desk/api/connect {id, yes}` answers.
+- On yes, the phone gets the normal pairing key, sealed with the agreed key. From there everything on
+  this page applies as if it had scanned the code.
+- With no laptop view open, all of these answer `403`.
