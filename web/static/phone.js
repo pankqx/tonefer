@@ -108,7 +108,7 @@
     if (t) t.placeholder = `Note to ${peer}…`;
     const off = $("offline");
     if (off) off.innerHTML = peer === "phone"
-      ? "<b>Can't reach the other phone.</b>Is Phone to phone still on there, and is this phone on its hotspot (Wi‑Fi, not only mobile data)? <u>Tap to try again</u>"
+      ? "<b>Can't reach the other phone.</b>Is its Tonefer code still on, and is this phone on its hotspot (Wi‑Fi, not only mobile data)? <u>Tap to try again</u>"
       : "<b>Can't reach your laptop.</b>Is tonefer running there, and is the laptop still on this phone's hotspot? <u>Tap to try again</u>";
     try { // opts may not exist yet on first run
       opts.peerLabel = peer;
@@ -396,7 +396,7 @@
     const text = ta.value;
     if (!text.trim()) return;
     if (!ws || ws.readyState !== 1) return toast(`${Peer()} not connected`);
-    ws.send(sealJson(target ? { type: "text", text, to: target } : { type: "text", text }));
+    ws.send(sealJson(sendTo() ? { type: "text", text, to: sendTo() } : { type: "text", text }));
     ta.value = ""; autosize();
   });
 
@@ -498,20 +498,27 @@
   }
 
   // ---------------- people ----------------
-  const who = () => (has("names") ? { device: DEVICE, by: displayName(), ...(target ? { to: target } : {}) } : {});
+  const who = () => (has("names") ? { device: DEVICE, by: displayName(), ...(sendTo() ? { to: sendTo() } : {}) } : {});
+  // With only the other phone there, "everyone" would still reach people who left a moment ago.
+  const sendTo = () => target || (has("private") && !choice() ? "host" : null);
+  const choice = () => peers.filter((p) => p.id !== DEVICE).length >= 2;
 
   function sendMe() {
     if (ws && ws.readyState === 1) ws.send(sealJson({ type: "me", device: DEVICE, name: displayName() }));
   }
 
+  let gone = false;
   function setPeers(list) {
     peers = Array.isArray(list) ? list : [];
     for (const p of peers) names.set(p.id, p.name);
     keepNames();
-    if (target && !peers.some((p) => p.id === target && p.online !== false)) {
-      if (target) toast(`${nameOf(target)} left. Sending to everyone.`);
-      target = null;
-    }
+    // Someone you were writing to left. A private note must never turn into one for everyone, so
+    // they stay chosen and get it when they come back.
+    if (target && !peers.some((p) => p.id === target)) {
+      peers.push({ id: target, name: nameOf(target), kind: "phone", online: false });
+      if (!gone) toast(`${nameOf(target)} left. They get it when they come back.`);
+      gone = true;
+    } else gone = false;
     renderPeople();
     draw();
   }
