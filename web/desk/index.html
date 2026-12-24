@@ -365,23 +365,35 @@
 
       <div class="pane" id="paneGallery" hidden>
         <div class="gal-bar">
-          <div class="seg" id="galKind" role="group" aria-label="Show">
-            <button data-k="media" aria-pressed="true">All<small></small></button>
+          <div class="gal-kinds" id="galKind" role="group" aria-label="Show">
+            <button data-k="media" aria-pressed="true">Photos &amp; videos<small></small></button>
             <button data-k="photo" aria-pressed="false">Photos<small></small></button>
             <button data-k="video" aria-pressed="false">Videos<small></small></button>
-            <button data-k="file" aria-pressed="false">Files<small></small></button>
+            <button data-k="pdf" aria-pressed="false">PDFs<small></small></button>
+            <button data-k="doc" aria-pressed="false">Documents<small></small></button>
+            <button data-k="music" aria-pressed="false">Music<small></small></button>
+            <button data-k="archive" aria-pressed="false">Zips<small></small></button>
+            <button data-k="app" aria-pressed="false">Apps<small></small></button>
+            <button data-k="code" aria-pressed="false">Code<small></small></button>
+            <button data-k="other" aria-pressed="false">Other<small></small></button>
+            <button data-k="all" aria-pressed="false">Everything<small></small></button>
           </div>
           <input id="galSearch" type="search" placeholder="Search by name or folder…" autocomplete="off" aria-label="Search the gallery">
+          <select class="sel" id="galPlace" aria-label="Which drive" hidden></select>
+          <select class="sel" id="galOrder" aria-label="Sort by"><option value="new">Newest first</option><option value="old">Oldest first</option><option value="size">Largest first</option><option value="name">By name</option></select>
           <span class="small" id="galCount" style="margin:0"></span>
+          <button class="btn ghost" id="galAll" hidden>Select all</button>
           <button class="btn ghost" id="galSelect">Select</button>
           <button class="btn ghost" id="galFolders">Folders</button>
         </div>
         <div class="gal-folders" id="galFolderPanel" hidden>
-          <h4>Folders in the Gallery</h4>
-          <p>Everything inside these folders is shown, sub-folders included. Nothing leaves this computer.</p>
+          <h4>Where the Gallery looks</h4>
+          <p>Your whole home folder and every drive that is plugged in. Hidden folders, system files and program files are left out. Nothing leaves this computer.</p>
           <ul id="galFolderList"></ul>
-          <div class="row" style="display:flex;gap:8px"><button class="btn" id="galFolderAdd">Add a folder…</button><button class="btn ghost" id="galFolderClose">Close</button></div>
+          <div id="galSkipBox" hidden><h4>Left out by you</h4><ul id="galSkipList"></ul></div>
+          <div class="row" style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="galFolderSkip">Leave out a folder…</button><button class="btn ghost" id="galFolderAdd">Add a folder…</button><button class="btn ghost" id="galFolderClose">Close</button></div>
         </div>
+        <div class="gal-note" id="galNote" hidden><span></span><button class="linkish" id="galNoteBtn"></button></div>
         <pre class="gal-scan" id="galScan" hidden aria-live="polite"></pre>
         <div class="gal-scroll" id="galScroll">
           <div id="galGrid"></div>
@@ -390,6 +402,7 @@
         <div class="gal-actions" id="galActions" hidden>
           <span id="galSel"></span>
           <button class="btn" id="galSend">Send to phone</button>
+          <button class="btn ghost" id="galReveal" hidden>Show in folder</button>
           <button class="btn ghost danger" id="galTrash">Move to Trash</button>
           <button class="btn ghost" id="galCancel">Cancel</button>
         </div>
@@ -565,11 +578,12 @@
               <tr><td>Let a friend send to you</td><td><i>Guests</i> → type their name → <i>Make a code</i>. It connects one phone, for 12 hours. They only see their own chat with you</td></tr>
               <tr><td>Choose where files are saved</td><td>Tools → <i>Change folder</i>, or tick <i>Ask where to save each file</i></td></tr>
               <tr><td>Find something old</td><td>Type in the search box above the history</td></tr>
-              <tr><td>Browse photos, videos and files</td><td><i>Gallery</i> tab. Newest first, grouped by day. Click to view; arrow keys or the scroll wheel move to the next one; videos play at once</td></tr>
+              <tr><td>See everything on this computer</td><td><i>Gallery</i> tab: photos, videos, PDFs, documents, music, zips, apps, code and the rest, from your home folder and every drive. Newest, oldest, largest or by name</td></tr>
+              <tr><td>View photos and videos</td><td>Click one; arrow keys or the scroll wheel move to the next. PDFs and other files open in their own app</td></tr>
               <tr><td>Delete from the Gallery</td><td><kbd>Delete</kbd> in the viewer, or <i>Select</i> several and <i>Move to Trash</i>. Files go to the system Trash, so you can restore them</td></tr>
               <tr><td>Edit a photo</td><td>Open it in the Gallery, press <i>Edit</i> (or <kbd>E</kbd>). Crop, turn, mirror, light, contrast, colour. <i>Save as copy</i> keeps the original; <i>Replace original</i> puts the original in the Trash</td></tr>
               <tr><td>Back up the whole phone</td><td><i>Phone backup</i> tab. USB cable + USB debugging, then <i>Scan</i> and <i>Copy</i> or <i>Move</i>. Every folder at once, sorted by month into <code>~/Tonefer/Phone backup</code></td></tr>
-              <tr><td>Add a folder to the Gallery</td><td>Gallery → <i>Folders</i> → <i>Add a folder</i></td></tr>
+              <tr><td>Keep a folder out of the Gallery</td><td>Gallery → <i>Folders</i> → <i>Leave out a folder</i>. The files stay where they are</td></tr>
               <tr><td>Copy a received note</td><td>Click the copy icon on the message</td></tr>
               <tr><td>Open or save a photo</td><td>Click it, then <i>Save</i></td></tr>
               <tr><td>Find received files</td><td>Tools → <i>Open Tonefer folder</i> (<code>~/Tonefer/Received</code>)</td></tr>

@@ -3,12 +3,15 @@
   "use strict";
   const $ = (id) => document.getElementById(id);
   const { toast, size, ICONS } = window.T;
-  const PAGE = 1200, BATCH = 240;
+  const PAGE = 1200, BATCH = 240, SEND_MAX = 500;
 
-  let kind = "media", q = "", items = [], total = 0, drawn = 0, loading = false, loaded = false;
-  let selecting = false, lastPicked = -1, stamp = 0, home = "";
+  let kind = "media", q = "", order = "new", place = "", projects = false, items = [], total = 0, drawn = 0, loading = false, loaded = false;
+  let selecting = false, lastPicked = -1, stamp = 0, home = "", bytes = 0;
   const short = (dir) => (home && dir.startsWith(home) ? "~" + dir.slice(home.length) : dir);
   const picked = new Set();
+  const visual = (it) => it.kind === "photo" || it.kind === "video";
+  const asGrid = () => ["media", "photo", "video", "pdf"].includes(kind);
+  const extOf = (n) => (n.includes(".") ? n.split(".").pop() : "file").slice(0, 5);
 
   const api = (path, body) => fetch(path, body === undefined ? undefined
     : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -35,7 +38,7 @@
     const mine = ++stamp;
     if (reset) { items = []; total = 0; drawn = 0; picked.clear(); lastPicked = -1; }
     try {
-      const r = await fetch(`/desk/api/gallery?kind=${kind}&q=${encodeURIComponent(q)}&offset=${items.length}&limit=${PAGE}`);
+      const r = await fetch(`/desk/api/gallery?kind=${kind}&q=${encodeURIComponent(q)}&order=${order}&projects=${projects ? 1 : 0}&place=${encodeURIComponent(place)}&offset=${items.length}&limit=${PAGE}`);
       if (r.status === 404) {
         // The pages were updated but the old program is still running: it restarts itself in a moment.
         $("galEmpty").hidden = false;
@@ -49,12 +52,15 @@
       if (reset) { $("galGrid").innerHTML = ""; $("galScroll").scrollTop = 0; }
       items = items.concat(d.items);
       total = d.total;
+      bytes = d.bytes || 0;
       home = d.home || home;
       loaded = true;
       counts(d.counts);
+      places(d.places || []);
+      note(d);
       $("galEmpty").hidden = total > 0 || (d.progress && d.progress.scanning);
       if (!total) $("galEmpty").innerHTML = q ? "<b>Nothing found</b>No name or folder matches your search."
-        : "<b>Nothing here yet</b>Add a folder with the Folders button to see its photos, videos and files.";
+        : "<b>None on this computer</b>Nothing of this kind in your home folder or on the drives that are plugged in.";
       draw();
       updateBar();
       if (d.progress && d.progress.scanning) scanner.start(d.progress);
@@ -68,9 +74,37 @@
   }
   function counts(c) {
     if (!c) return;
-    const n = { media: c.photo + c.video, photo: c.photo, video: c.video, file: c.file };
-    document.querySelectorAll("#galKind button").forEach((b) => { b.querySelector("small").textContent = n[b.dataset.k].toLocaleString(); });
+    document.querySelectorAll("#galKind button").forEach((b) => {
+      const n = c[b.dataset.k] || 0;
+      b.querySelector("small").textContent = n.toLocaleString();
+      b.classList.toggle("none", !n);
+    });
   }
+  /** "Home", "USB stick"…: shown only when more than one drive is there. */
+  const placeName = (p) => (p === home ? "Home folder" : /^[A-Z]:\\?$/.test(p) ? `Drive ${p[0]}:` : p.split(/[\\/]/).filter(Boolean).pop() || p);
+  function places(list) {
+    const sel = $("galPlace"), key = list.join("|");
+    sel.hidden = list.length < 2;
+    if (sel.dataset.key === key) return;
+    sel.dataset.key = key;
+    sel.innerHTML = "";
+    sel.add(new Option("All drives", ""));
+    list.forEach((p) => sel.add(new Option(placeName(p), p)));
+    if (!list.includes(place)) place = "";
+    sel.value = place;
+  }
+  function note(d) {
+    const n = (d.counts || {}).project || 0, box = $("galNote");
+    const inView = ["media", "photo", "video"].includes(kind);
+    box.hidden = !(d.full || (n && inView));
+    box.firstElementChild.textContent = d.full ? "There are so many files here that the Gallery stopped at 600,000. Leave out a big folder to see the rest."
+      : projects ? `Including ${n.toLocaleString()} from inside code projects.` : `${n.toLocaleString()} icons and pictures inside code projects are left out.`;
+    $("galNoteBtn").hidden = !!d.full;
+    $("galNoteBtn").textContent = projects ? "Leave them out" : "Show them";
+  }
+  $("galNoteBtn").onclick = () => { projects = !projects; load(true); };
+  $("galOrder").onchange = () => { order = $("galOrder").value; load(true); };
+  $("galPlace").onchange = () => { place = $("galPlace").value; load(true); };
 
   // ---------- scanning animation ----------
   // While the laptop walks your folders and reads photo dates, a fast ASCII scanner shows what it
@@ -181,16 +215,16 @@
     let section = grid.lastElementChild, holder = section && section.lastElementChild;
     const frag = document.createDocumentFragment();
     for (let i = drawn; i < end; i++) {
-      const it = items[i], k = String(dayKey(it.t));
+      const it = items[i], k = order === "size" || order === "name" ? "one" : String(dayKey(it.t));
       if (!section || section.dataset.day !== k) {
         section = document.createElement("section");
         section.className = "gal-day";
         section.dataset.day = k;
-        section.innerHTML = `<h3>${dayLabel(it.t)}</h3><div class="${kind === "file" ? "gal-list" : "gal-grid"}"></div>`;
+        section.innerHTML = `${k === "one" ? "<h3 hidden></h3>" : `<h3>${dayLabel(it.t)}</h3>`}<div class="${asGrid() ? "gal-grid" : "gal-list"}${kind === "pdf" ? " pdfs" : ""}"></div>`;
         holder = section.lastElementChild;
         frag.appendChild(section);
       }
-      holder.appendChild(kind === "file" ? row(it) : tile(it));
+      holder.appendChild(asGrid() ? tile(it) : row(it));
     }
     grid.appendChild(frag);
     drawn = end;
@@ -200,6 +234,13 @@
     b.className = "tile" + (picked.has(it.id) ? " sel" : "");
     b.dataset.id = it.id;
     b.title = it.name;
+    if (it.kind === "pdf") {
+      b.classList.add("sheetish");
+      b.innerHTML = `<img loading="lazy" decoding="async" alt="" src="${thumb(it)}"><span class="pick"></span><span class="cap"><i></i></span>`;
+      b.querySelector(".cap i").textContent = it.name;
+      b.firstChild.onerror = () => noThumb(b, "PDF");
+      return b;
+    }
     b.innerHTML = `<img loading="lazy" decoding="async" alt="" src="${thumb(it)}"><span class="pick"></span>${it.kind === "video" ? '<span class="play">▶ VIDEO</span>' : ""}`;
     if (it.kind === "video") {
       // No thumbnailer on this computer: let the browser show the first frame itself.
@@ -208,14 +249,19 @@
         v.muted = true; v.preload = "metadata"; v.playsInline = true; v.src = media(it) + "#t=0.5";
         b.firstChild.replaceWith(v);
       };
-    }
+    } else b.firstChild.onerror = () => noThumb(b, extOf(it.name));
     return b;
+  }
+  function noThumb(b, label) {
+    const s = document.createElement("span");
+    s.className = "nothumb"; s.textContent = label;
+    b.firstChild.replaceWith(s);
   }
   function row(it) {
     const b = document.createElement("button");
     b.className = "frow" + (picked.has(it.id) ? " sel" : "");
     b.dataset.id = it.id;
-    const ext = (it.name.includes(".") ? it.name.split(".").pop() : "file").slice(0, 4);
+    const ext = extOf(it.name);
     b.innerHTML = `<span class="pick"></span><span class="ext"></span><span class="nm"><b></b><small></small></span><span class="sz">${size(it.size)}</span><span class="dt">${when(it.t)}</span>`;
     b.querySelector(".ext").textContent = ext;
     b.querySelector("b").textContent = it.name;
@@ -239,10 +285,12 @@
   function updateBar() {
     selecting = selecting && true;
     if (!picked.size && !selecting) { $("galActions").hidden = true; }
-    else { $("galActions").hidden = false; $("galSel").textContent = picked.size ? `${picked.size} selected` : "Select items"; }
+    else { $("galActions").hidden = false; $("galSel").textContent = picked.size ? `${picked.size.toLocaleString()} selected · ${size(items.reduce((n, x) => n + (picked.has(x.id) ? x.size : 0), 0))}` : "Click the ones you want"; }
+    $("galAll").hidden = !selecting && !picked.size;
+    $("galReveal").hidden = picked.size !== 1;
     $("galGrid").classList.toggle("selecting", selecting || picked.size > 0);
     $("galSelect").textContent = selecting || picked.size ? "Done" : "Select";
-    $("galCount").textContent = loaded ? `${total.toLocaleString()} item${total === 1 ? "" : "s"}` : "";
+    $("galCount").textContent = loaded ? `${total.toLocaleString()} item${total === 1 ? "" : "s"} · ${size(bytes)}` : "";
   }
   $("galGrid").addEventListener("click", (e) => {
     const el = e.target.closest("[data-id]");
@@ -256,10 +304,27 @@
       } else setPicked(id, !picked.has(id));
       lastPicked = i;
       updateBar();
-    } else if (items[i].kind === "file") {
-      api("/desk/api/gallery/open", { id });
-    } else open(i);
+    } else if (!visual(items[i])) openFile(items[i]);
+    else open(i);
   });
+  /** Opens a file in its own app. Programs are only shown in their folder, never started. */
+  async function openFile(it, folder) {
+    const r = await api("/desk/api/gallery/open", { id: it.id, folder: !!folder });
+    if (!r.ok) return toast("That file was moved or deleted");
+    const d = await r.json();
+    toast(folder ? "Opening its folder" : d.folder ? "Programs aren't started from here. Showing its folder" : `Opening ${it.name}`);
+  }
+  $("galReveal").onclick = () => { const it = items.find((x) => picked.has(x.id)); if (it) openFile(it, true); };
+  $("galAll").onclick = async () => {
+    if (items.length < total) {       // everything in this view, not only what has been scrolled past
+      const r = await fetch(`/desk/api/gallery?kind=${kind}&q=${encodeURIComponent(q)}&order=${order}&projects=${projects ? 1 : 0}&place=${encodeURIComponent(place)}&offset=${items.length}&limit=5000`);
+      if (r.ok) items = items.concat((await r.json()).items);
+    }
+    items.forEach((x) => picked.add(x.id));
+    $("galGrid").querySelectorAll("[data-id]").forEach((el) => el.classList.add("sel"));
+    updateBar();
+    if (items.length < total) toast(`The first ${items.length.toLocaleString()} are selected`);
+  };
   $("galSelect").onclick = () => { if (selecting || picked.size) clearPick(); else { selecting = true; updateBar(); } };
   $("galCancel").onclick = clearPick;
   function clearPick() { [...picked].forEach((id) => setPicked(id, false)); selecting = false; lastPicked = -1; updateBar(); }
@@ -285,6 +350,8 @@
   }
   $("galTrash").onclick = async () => { await trash([...picked]); selecting = false; updateBar(); };
   $("galSend").onclick = async () => {
+    if (!picked.size) return toast("Click the ones you want first");
+    if (picked.size > SEND_MAX) return toast(`Send up to ${SEND_MAX} at a time. For more, use + → Folder as one zip`);
     const to = await window.pickTarget();
     if (!to) return;
     const r = await api("/desk/api/gallery/send", { ids: [...picked], to });
@@ -308,16 +375,23 @@
     const r = body ? await api("/desk/api/gallery/folders", body) : await fetch("/desk/api/gallery/folders");
     if (r.status === 501) return toast("No folder picker on this computer. Install zenity, then try again.");
     if (!r.ok) return toast(await r.text());
-    const d = await r.json(), ul = $("galFolderList");
-    ul.innerHTML = "";
-    d.folders.forEach((f) => {
-      const li = document.createElement("li");
-      li.innerHTML = `<span></span><button>Remove</button>`;
-      li.firstChild.textContent = f.path;
-      li.lastChild.onclick = () => folders({ remove: f.path }).then(() => load(true));
-      ul.appendChild(li);
-    });
+    const d = await r.json();
+    const fill = (ul, list, label, act) => {
+      ul.innerHTML = "";
+      list.forEach((f) => {
+        const li = document.createElement("li");
+        li.innerHTML = `<span><b></b><small></small></span><button>${label}</button>`;
+        li.querySelector("b").textContent = f.home ? "Home folder" : placeName(f.path);
+        li.querySelector("small").textContent = f.path;
+        li.lastChild.onclick = () => act(f.path);
+        ul.appendChild(li);
+      });
+    };
+    fill($("galFolderList"), d.folders, "Leave out", (p) => folders({ remove: p }).then(() => load(true)));
+    fill($("galSkipList"), d.skipped.map((path) => ({ path })), "Show again", (p) => folders({ add: p }).then(() => load(true)));
+    $("galSkipBox").hidden = !d.skipped.length;
   }
+  $("galFolderSkip").onclick = () => folders({ pick: true, skip: true }).then(() => load(true));
   $("galFolders").onclick = () => { const p = $("galFolderPanel"); p.hidden = !p.hidden; if (!p.hidden) folders(); };
   $("galFolderAdd").onclick = () => folders({ pick: true }).then(() => load(true));
   $("galFolderClose").onclick = () => { $("galFolderPanel").hidden = true; };
@@ -333,8 +407,9 @@
   }
   /** Next photo or video in the timeline, skipping nothing; loads more when the end is near. */
   function step(d) {
-    const n = at + d;
-    if (n < 0 || n >= items.length) return;
+    let n = at + d;
+    while (items[n] && !visual(items[n])) n += d;      // in "Everything", files in between are passed over
+    if (!items[n]) return;
     at = n;
     show(d);
     if (items.length - at < 40 && items.length < total) load(false);
@@ -370,13 +445,21 @@
       node.decoding = "async";
       node.alt = it.name;
       node.onload = () => { stage.style.backgroundImage = ""; };
+      node.onerror = () => {       // HEIC, TIFF, a camera's raw file: the thumbnail stays, if there is one
+        node.remove();
+        const note = document.createElement("div");
+        note.className = "lb-note";
+        note.innerHTML = `<span>This kind of photo can't be shown inside Tonefer.</span><button class="lb-btn">Open in your photo app</button>`;
+        note.lastChild.onclick = () => api("/desk/api/gallery/open", { id: it.id });
+        stage.appendChild(note);
+      };
     }
     node.src = media(it);
     stage.insertBefore(node, stage.firstChild);
     // Warm the neighbours so the next step is instant.
     [at + 1, at - 1, at + 2].forEach((k) => {
       const nb = items[k];
-      if (!nb) return;
+      if (!nb || !visual(nb)) return;
       if (nb.kind === "photo") { const im = new Image(); im.decoding = "async"; im.src = media(nb); }
       else { const im = new Image(); im.src = thumb(nb); }
     });

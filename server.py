@@ -279,6 +279,8 @@ class Tonefer:
         # The laptop sees everything. A phone hears only about its own chat.
         await self.desk_send({"type": "item", "item": History.public(item)})
         await self.to_phones({"type": "item", "item": History.for_phone(item)}, lambda p: self.book.may_see(p, item))
+        if item["origin"] == "phone" and item.get("path"):
+            await asyncio.to_thread(self.gallery.touch, str(FILES_DIR / item["path"]))
         return item
 
     # ---- names ------------------------------------------------------------ #
@@ -352,10 +354,10 @@ class Tonefer:
         resp = await handler(request)
         if getattr(resp, "prepared", False):
             return resp
-        resp.headers["Cache-Control"] = "no-store"
+        resp.headers.setdefault("Cache-Control", "no-store")     # thumbnails and photos set their own
         resp.headers["X-Content-Type-Options"] = "nosniff"
         # Only our own scripts run, and no other site can frame the page (to trick a click on Accept).
-        resp.headers["Content-Security-Policy"] = CSP
+        resp.headers.setdefault("Content-Security-Policy", CSP)
         resp.headers["Referrer-Policy"] = "same-origin" if request.path.startswith("/desk") else "no-referrer"
         return resp
 
@@ -947,12 +949,15 @@ class Tonefer:
         g = self.gallery
         offset = max(self._int(request.query.get("offset"), 0), 0)
         # Never make the page wait for a scan: answer with what is known, refresh behind.
-        if not g.scanning and (g.scanned_at == 0 or (offset == 0 and (request.query.get("fresh") or time.time() - g.scanned_at > 45))):
+        if not g.scanning and (g.scanned_at == 0 or (offset == 0 and (request.query.get("fresh") or g.stale()))):
             asyncio.ensure_future(self.rescan_gallery())
             await asyncio.sleep(0.05)
         limit = min(max(self._int(request.query.get("limit"), 600), 1), 5000)
+        q = request.query
         try:
-            return web.json_response(g.page(request.query.get("kind", "media"), request.query.get("q", "").strip(), offset, limit))
+            return web.json_response(await asyncio.to_thread(
+                g.page, q.get("kind", "media"), q.get("q", "").strip(), offset, limit,
+                q.get("order", "new"), q.get("projects") == "1", q.get("place", "")))
         except Exception as e:
             return web.json_response({"error": f"{type(e).__name__}: {e}"}, status=500)
 
@@ -972,15 +977,18 @@ class Tonefer:
         cache = {"Cache-Control": "private, max-age=604800, immutable"}
         if path is not None:
             return web.FileResponse(path, headers={**cache, "Content-Type": "image/jpeg"})
-        if e.kind == "photo":
-            return web.FileResponse(e.path, headers=cache)   # no thumbnailer for this type: send the picture
+        if e.kind == "photo" and not e.away and e.size < 20_000_000 and gal.in_browser(e.path):
+            return web.FileResponse(e.path, headers={**cache, "Content-Security-Policy": "sandbox"})   # no thumbnail for this type: the picture itself
         raise web.HTTPNotFound()
 
     async def desk_media(self, request):
         e = self._entry(request)
+        if e.kind not in gal.VISUAL:
+            raise web.HTTPNotFound()        # a web page or a script from your folders never runs in here
         mime = mimetypes.guess_type(e.name)[0] or "application/octet-stream"
         # FileResponse answers byte ranges, which is what makes video start and seek instantly.
-        return web.FileResponse(e.path, headers={"Content-Type": mime, "Cache-Control": "private, max-age=3600"})
+        return web.FileResponse(e.path, headers={"Content-Type": mime, "Cache-Control": "private, max-age=3600",
+                                                 "Content-Security-Policy": "sandbox"})
 
     async def desk_gallery_trash(self, request):
         ids = [str(i) for i in (await request.json()).get("ids", [])][:5000]
@@ -992,8 +1000,10 @@ class Tonefer:
         e = self.gallery.get(str(body.get("id")))
         if e is None:
             raise web.HTTPNotFound()
-        reveal(Path(os.path.dirname(e.path)) if body.get("folder") else Path(e.path))
-        return web.json_response({"ok": True})
+        # Programs and scripts are shown in their folder. One click never starts something a phone sent you.
+        folder = bool(body.get("folder")) or gal.runs(e.path)
+        reveal(Path(os.path.dirname(e.path)) if folder else Path(e.path))
+        return web.json_response({"ok": True, "folder": folder})
 
     async def desk_gallery_edit(self, request):
         body = await request.json()
@@ -1005,7 +1015,7 @@ class Tonefer:
             path = await asyncio.to_thread(gal.save_edit, e, body.get("ops") or {}, mode)
         except (OSError, ValueError, KeyError, TypeError) as err:
             return web.json_response({"error": str(err) or "Couldn't save the photo."}, status=400)
-        await self.rescan_gallery()
+        await asyncio.to_thread(self.gallery.touch, path)
         return web.json_response({"id": gal.entry_id(path), "path": path})
 
     async def desk_gallery_send(self, request):
@@ -1028,18 +1038,19 @@ class Tonefer:
             body = await request.json()
             if body.get("remove"):
                 g.remove_folder(str(body["remove"]))
-            path = body.get("add")
+            path, skip = body.get("add"), bool(body.get("skip"))
             if body.get("pick"):
-                path = await asyncio.to_thread(tx.pick_folder, "Choose a folder to show in the Gallery")
+                path = await asyncio.to_thread(tx.pick_folder, "Choose a folder to leave out of the Gallery" if skip
+                                               else "Choose a folder to show in the Gallery")
                 if path is None:
-                    return web.json_response({"folders": g.folder_list(), "picker": False}, status=501)
+                    return web.json_response({**g.folder_list(), "picker": False}, status=501)
             if path:
                 p = Path(str(path)).expanduser()
                 if not p.is_dir():
                     raise web.HTTPBadRequest(text="That isn't a folder.")
-                g.add_folder(str(p))
-            await self.rescan_gallery()
-        return web.json_response({"folders": g.folder_list()})
+                g.remove_folder(str(p)) if skip else g.add_folder(str(p))
+            g.looked_at = []          # look again
+        return web.json_response(g.folder_list())
 
     # ---- phone backup (USB, adb) ------------------------------------------- #
     def _backup_done(self) -> None:
