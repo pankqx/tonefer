@@ -6,7 +6,7 @@
   let phones = 0;
   let wantPair = true;      // show the QR card
   let userChoseIp = "";     // address picked from the dropdown, if any
-  let lastPairKey = "";
+  let lastPairKey = "", lastPairIp = "";
   let ws;
 
   // ---- static bits ----
@@ -16,10 +16,10 @@
   $("copyAddr").innerHTML = ICONS.copy;
   $("copyFix").innerHTML = ICONS.copy;
   $("folder").innerHTML = ICONS.folder + "Open Tonefer folder";
-  $("repair").innerHTML = ICONS.x + "Unpair all phones";
+  $("repair").innerHTML = ICONS.x + "Disconnect all phones";
   $("clear").innerHTML = ICONS.trash + "Clear history";
   $("viewerSave").innerHTML = ICONS.down + " Save";
-  $("pairAnother").innerHTML = "Pair another phone " + ICONS.arrow;
+  $("pairAnother").innerHTML = "Connect another phone " + ICONS.arrow;
   $("connMark").innerHTML = mark("pulse", 34);
   const tick = () => { $("clock").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); };
   tick(); setInterval(tick, 10000);
@@ -29,7 +29,7 @@
     self: "laptop",
     peerLabel: "phone",
     emptyTitle: "No transfers yet",
-    emptyText: "Send a note or drop a photo. It lands on your phone right away.",
+    emptyText: "Connect a phone, then send a note or drop a photo. It lands there right away.",
     image: (item, img) => {
       img.classList.add("loading");
       img.onload = img.onerror = () => img.classList.remove("loading");
@@ -52,28 +52,29 @@
     },
   };
 
-  // ---- guests, search ----
-  let guests = [];
-  const guestNames = {};   // remembered after a session ends, so old items keep their label
-  const guestName = (id) => guestNames[id] || "guest";
-  opts.privateLabel = (item) => (item.to ? (item.to === "host" ? "Only you" : "To " + (deviceNames[item.to] || "one phone")) : "");
+  // ---- phones: each one has its own chat ----
+  let people = [];         // phones that can be sent to: {id, name, online, guest, expires}
+  let codes = [];          // guest codes nobody has scanned yet
+  let peopleList = [];     // the Phones card: the above plus removed phones that left a chat
+  const phoneNames = {};   // chat id -> name
+  const nameOf = (id) => phoneNames[id] || "a removed phone";
   opts.who = (item) => {
-    if (item.by) { deviceNames[item.from] = deviceNames[item.from] || item.by; return item.session ? `guest · ${item.by}` : item.by; }
-    if (!item.session) return "";
-    const n = guestNames[item.session];
-    return item.origin === "laptop" ? `you → ${n || "guest"}` : (n ? `guest · ${n}` : "guest");
+    if (item.origin === "phone") return item.by || (item.session ? nameOf(item.session) : "phone");
+    if (item.aud) return "you → " + item.aud.map(nameOf).join(", ");
+    return item.session ? `you → ${nameOf(item.session)}` : "you";
   };
   let query = "";
-  let person = null;   // People card: show only what this person sent or got
+  let person = null;   // the chat that is open, or null for all of them together
+  const inChat = (i, id) => (id === "earlier" ? !i.session && !i.aud : i.session === id || (i.aud || []).includes(id));
   $("search").addEventListener("input", (e) => { query = e.target.value.trim().toLowerCase(); draw(false); });
 
   const sticky = T.stickyScroll($("scroll"), $("timeline"));
   let drawn = 0;
   function draw(scroll = true) {
     let shown = query ? items.filter((i) => ((i.text || "") + " " + (i.name || "")).toLowerCase().includes(query)) : items;
-    if (person) shown = shown.filter((i) => i.from === person || i.to === person);
+    if (person) shown = shown.filter((i) => inChat(i, person));
     renderTimeline($("timeline"), shown, (query || person) && !shown.length
-      ? { ...opts, emptyTitle: "Nothing found", emptyText: person ? "Nothing from or to this person yet." : "No note or file name matches your search." } : opts);
+      ? { ...opts, emptyTitle: query ? "Nothing found" : "Nothing here yet", emptyText: query ? "No note or file name matches your search." : `This chat is only between you and ${nameOf(person)}.` } : opts);
     // Newest at the bottom, like a messenger. A search keeps your place.
     sticky.update(scroll && !query || !drawn, Math.max(0, shown.length - drawn));
     drawn = shown.length;
@@ -97,7 +98,7 @@
     if (phones > 0) {
       $("connText").textContent = phones === 1
         ? "Anything you send shows up there instantly."
-        : `${phones} phones are connected. Everything you send reaches all of them.`;
+        : `${phones} phones are connected. Each has its own chat; you choose who gets what.`;
     }
   }
 
@@ -114,12 +115,14 @@
     const key = [d.url, d.wifi, JSON.stringify(d.firewall), d.addrs.map((a) => a.ip).join()].join("|");
     if (key === lastPairKey && !force) return;
     const urlChanged = lastPairKey && lastPairKey.split("|")[0] !== d.url;
+    const oldIp = lastPairIp;
     lastPairKey = key;
+    lastPairIp = d.ip;
 
     const qr = $("qr");
     if (d.svg) {
       qr.innerHTML = d.svg;
-      if (urlChanged) { qr.classList.remove("fresh"); void qr.offsetWidth; qr.classList.add("fresh"); toast("Network changed. QR code updated"); }
+      if (urlChanged) { qr.classList.remove("fresh"); void qr.offsetWidth; qr.classList.add("fresh"); if (oldIp && oldIp !== d.ip) toast("Network changed. QR code updated"); }
     } else {
       qr.innerHTML = `<div class="none">${mark("apart", 32)}<b>No network yet.</b>Turn on your phone's hotspot and connect this laptop to it. This card updates by itself.</div>`;
     }
@@ -182,8 +185,7 @@
       if (m.type === "hello") {
         T.hideLoader();
         items = m.items;
-        if (m.guests) setGuests(m.guests);
-        if (m.people) setPeople(m.people);
+        setPhones(m);
         // After a one-click update the server comes back as a new version: load the new page.
         if (runningVersion && m.version && m.version !== runningVersion) return location.reload();
         runningVersion = m.version || runningVersion;
@@ -193,18 +195,24 @@
         draw();
       } else if (m.type === "presence") {
         setPresence(m.phones);
-        if (m.guests) setGuests(m.guests);
-        if (m.people) setPeople(m.people);
+        setPhones(m);
+        refreshPeople();
+      } else if (m.type === "joined") {
+        joined(m);
+      } else if (m.type === "items") {
+        items = m.items;
+        draw(false);
         refreshPeople();
       } else if (m.type === "item") {
         if (items.some((i) => i.id === m.item.id)) return;
         items.push(m.item);
-        draw(m.item.origin === "laptop" && !m.item.session);
-        if (m.item.from) refreshPeople();
+        if (m.item.origin === "phone" && person && !inChat(m.item, person)) news[m.item.session] = (news[m.item.session] || 0) + 1;
+        draw(m.item.origin === "laptop");
+        refreshPeople();
         if (m.item.origin === "phone" && m.item.kind === "file") askWhere(m.item);
         if (m.item.origin === "phone") {
           if (!$("paneHelp").hidden) showTab("transfers");
-          toast(m.item.kind === "text" ? "New note from your phone" : `Got ${m.item.name}`);
+          toast(m.item.kind === "text" ? `New note from ${m.item.by || nameOf(m.item.session)}` : `Got ${m.item.name} from ${m.item.by || nameOf(m.item.session)}`);
           ping();
         }
       } else if (m.type === "rate") {
@@ -292,12 +300,14 @@
   async function sendText() {
     const text = ta.value;
     if (!text.trim()) return;
+    const to = await pickTarget();
+    if (!to) return;
     ta.value = ""; autosize();
     const r = await fetch("/desk/api/text", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text, to: $("toSel").value }),
+      body: JSON.stringify({ text, to }),
     });
-    if (!r.ok) { ta.value = text; autosize(); toast("Couldn't send"); }
+    if (!r.ok) { ta.value = text; autosize(); toast(await r.text()); }
   }
 
   // ---- sending files and folders ----
@@ -327,8 +337,10 @@
   // The laptop zips the folder straight from disk (fast, no copying through the page).
   // Without a system folder picker, fall back to the browser's own.
   async function sendFolder() {
+    const to = await pickTarget();
+    if (!to) return;
     const r = await fetch("/desk/api/send-folder", {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: $("toSel").value }),
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to }),
     });
     if (r.status === 501) return $("folderInput").click();
     if (!r.ok) return toast(await r.text());
@@ -354,9 +366,11 @@
   }
 
   /** Files go to the laptop's own disk, streamed: any size. With zipName they become one zip. */
-  function sendFiles(list, zipName) {
+  async function sendFiles(list, zipName) {
     list = list.map((x) => (x instanceof File ? { file: x, path: x.name } : x));
     if (!list.length) return;
+    const to = await pickTarget();
+    if (!to) return;
     const label = zipName ? `Zipping ${zipName}.zip · ${list.length} files`
       : list.length === 1 ? `Sending ${list[0].file.name || "pasted image"}` : `Sending ${list.length} files`;
     const xhr = new XMLHttpRequest();
@@ -373,7 +387,7 @@
     const t0 = performance.now();
     const qs = new URLSearchParams();
     if (zipName) qs.set("zip", zipName);
-    if ($("toSel").value) qs.set("to", $("toSel").value);
+    qs.set("to", to);
     xhr.open("POST", "/desk/api/upload?" + qs);
     xhr.upload.onprogress = (e) => {
       if (e.lengthComputable) row.set(e.loaded / e.total, mbps(e.loaded, performance.now() - t0));
@@ -494,9 +508,11 @@
       toast(e.target.checked ? "New files from each person go in their own folder" : "New files go straight in Received");
   };
 
-  // ---- people: everyone who sent you something with a name ----
-  let peopleList = [];
+  // ---- the Phones card: one row per phone, one private chat each ----
+  const news = {};   // chat id -> messages that came in while another chat was open
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
   const ago = (ms) => {
+    if (!ms) return "not yet";
     const s = (Date.now() - ms) / 1000;
     if (s < 90) return "just now";
     if (s < 3600) return `${Math.round(s / 60)} min ago`;
@@ -505,7 +521,11 @@
   };
   async function loadPeople() {
     try { peopleList = (await (await fetch("/desk/api/people")).json()).people; } catch (_) { return; }
-    peopleList.forEach((p) => { deviceNames[p.id] = p.name; });
+    gotPeople();
+  }
+  function gotPeople() {
+    peopleList.forEach((p) => { phoneNames[p.id] = p.name; });
+    if (person && !peopleList.some((p) => p.id === person)) { person = null; draw(false); }
     drawPeople();
   }
   let peopleTimer;
@@ -514,40 +534,85 @@
     $("peopleEmpty").hidden = peopleList.length > 0;
     $("peopleList").innerHTML = peopleList.map((p) => {
       const a = T.avatar(p.name, p.id);
-      const what = [p.photos ? `${p.photos} photo${p.photos === 1 ? "" : "s"}` : "", p.files - p.photos ? `${p.files - p.photos} file${p.files - p.photos === 1 ? "" : "s"}` : "",
-        p.sent - p.files ? `${p.sent - p.files} note${p.sent - p.files === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") || "nothing yet";
-      return `<li data-id="${T.esc(p.id)}" class="${person === p.id ? "on" : ""}" title="Show only ${T.esc(p.name)}">
+      const what = [p.photos ? plural(p.photos, "photo") : "", p.files - p.photos ? plural(p.files - p.photos, "file") : "",
+        p.messages - p.files ? plural(p.messages - p.files, "note") : ""].filter(Boolean).join(" · ") || "empty chat";
+      const where = p.id === "earlier" ? "before separate chats" : !p.active ? "removed" : p.online ? "here now" : ago(p.last);
+      return `<li data-id="${T.esc(p.id)}" class="${person === p.id ? "on" : ""}${p.active ? "" : " gone"}" title="Open this chat">
         <span class="av ${a.tone === "accent" ? "" : a.tone} ${p.online ? "on" : ""}">${T.esc(a.ini)}</span>
-        <b>${T.esc(p.name)}${p.guest ? " · guest" : ""}</b><span class="n">${p.bytes ? T.size(p.bytes) : ""}</span>
-        <small>${p.online ? "here now" : ago(p.last)} · ${what}</small></li>`;
+        <b>${T.esc(p.name)}${p.guest ? " · guest" : ""}</b><span class="n">${news[p.id] ? `<i class="new">${news[p.id]}</i>` : p.bytes ? T.size(p.bytes) : ""}</span>
+        <small>${where} · ${what}</small></li>`;
     }).join("");
     drawPersonBar();
   }
   function drawPersonBar() {
     const p = peopleList.find((x) => x.id === person);
     $("personBar").hidden = !p;
+    fillSendTo();
     if (!p) return;
-    $("personBar").innerHTML = `<span class="grow">Showing <b>${T.esc(p.name)}</b>: what they sent you and what you sent only to them</span>
-      ${p.folder_exists ? '<button class="btn ghost" data-act="open">Open their folder</button>' : ""}
-      <button class="btn ghost" data-act="forget">Forget</button><button class="btn" data-act="all">Show everyone</button>`;
+    const about = p.id === "earlier" ? "Messages from before each phone had its own chat. Only this laptop can see them."
+      : p.active ? `Chat with <b>${T.esc(p.name)}</b>. Only you two can see it.` : `<b>${T.esc(p.name)}</b> can't connect any more. Only this laptop can see this chat.`;
+    $("personBar").innerHTML = `<span class="grow">${about}</span>
+      ${p.earlier ? `<button class="btn ghost" data-act="earlier">Give back earlier chat (${p.earlier})</button>` : ""}
+      ${p.folder_exists ? '<button class="btn ghost" data-act="open">Folder</button>' : ""}
+      ${p.messages ? '<button class="btn ghost danger" data-act="clear">Delete chat</button>' : ""}
+      ${p.active ? '<button class="btn ghost danger" data-act="remove">Remove phone</button>' : ""}
+      <button class="btn" data-act="all">All chats</button>`;
+  }
+  function openChat(id) {
+    person = id;
+    if (id) delete news[id];
+    if (window.innerWidth < 900) showTab("transfers");
+    drawn = 0;
+    drawPeople();
+    draw();
   }
   $("peopleList").addEventListener("click", (e) => {
     const li = e.target.closest("li[data-id]");
-    if (!li) return;
-    person = person === li.dataset.id ? null : li.dataset.id;
-    if (window.innerWidth < 900) showTab("transfers");
-    drawPeople();
-    draw();
+    if (li) openChat(person === li.dataset.id ? null : li.dataset.id);
   });
+  const giveBack = async (p) => {
+    if (!confirm(`Give ${p.name} its earlier chat (${plural(p.earlier, "message")})?\n\nIt will be able to see and download everything in it. Do this only if this is your own phone.`)) return;
+    const r = await fetch(`/desk/api/people/${p.id}/earlier`, { method: "POST" });
+    if (!r.ok) return toast(await r.text());
+    peopleList = (await r.json()).people;
+    gotPeople();
+    toast(`${p.name} has its earlier chat back`);
+  };
   $("personBar").addEventListener("click", async (e) => {
-    const b = e.target.closest("[data-act]");
-    if (!b || !person) return;
-    if (b.dataset.act === "open") await fetch(`/desk/api/people/${person}/open`, { method: "POST" });
-    else if (b.dataset.act === "forget") {
-      const r = await fetch(`/desk/api/people/${person}`, { method: "DELETE" });
-      if (r.ok) { peopleList = (await r.json()).people; person = null; drawPeople(); draw(); toast("Forgotten. Their messages and files stay."); }
-    } else { person = null; drawPeople(); draw(); }
+    const b = e.target.closest("[data-act]"), p = peopleList.find((x) => x.id === person);
+    if (!b || !p) return;
+    const act = b.dataset.act;
+    if (act === "all") return openChat(null);
+    if (act === "earlier") return giveBack(p);
+    if (act === "open") return void fetch(`/desk/api/people/${p.id}/open`, { method: "POST" });
+    if (act === "clear" && !confirm(`Delete this chat${p.active ? ` here and on ${p.name}` : ""}? Files you received stay in your Tonefer folder.`)) return;
+    if (act === "remove" && !confirm(`Remove ${p.name}? It's disconnected now and needs a new code to come back. Other phones stay connected.`)) return;
+    const r = act === "clear" ? await fetch(`/desk/api/people/${p.id}/clear`, { method: "POST" }) : await fetch(`/desk/api/people/${p.id}`, { method: "DELETE" });
+    if (!r.ok) return toast(await r.text());
+    peopleList = (await r.json()).people;
+    gotPeople();
+    toast(act === "clear" ? "Chat deleted" : `${p.name} is removed`);
   });
+  // A phone has just connected for the first time.
+  function joined(m) {
+    phoneNames[m.id] = m.name;
+    wantPair = false; layout(); loadPair(true);
+    toast(`${m.name} connected, with an empty chat`);
+    ping();
+    if (!m.earlier) return;
+    const el = document.createElement("div");
+    el.className = "ask";
+    el.innerHTML = `<span></span><button class="btn" data-a="yes">Give it back</button><button class="btn ghost" data-a="no">No</button>`;
+    el.querySelector("span").textContent = `${m.name} was connected before. If it's your own phone, give it its earlier chat?`;
+    el.querySelector('[data-a="no"]').onclick = () => el.remove();
+    el.querySelector('[data-a="yes"]').onclick = async () => {
+      await loadPeople();
+      const p = peopleList.find((x) => x.id === m.id);
+      if (p && p.earlier) await giveBack(p);
+      el.remove();
+    };
+    $("asks").appendChild(el);
+  }
   loadPeople();
   function drawStorage(rows) {
     const max = Math.max(1, ...rows.filter((r) => r.id !== "disk").map((r) => r.bytes));
@@ -573,58 +638,89 @@
     try { drawStorage((await (await fetch("/desk/api/settings")).json()).storage); } catch (_) {}
   }, 60000);
 
-  // ---- guest sessions ----
-  const openQr = {};   // guest id -> QR svg currently shown
-  function setGuests(list) {
-    guests = list;
-    list.forEach((g) => { guestNames[g.id] = g.name; });
+  // ---- who is there, guest codes, "Send to" ----
+  const openQr = {};   // guest code id -> QR svg currently shown
+  function setPhones(m) {
+    people = m.people || [];
+    codes = m.codes || [];
+    people.forEach((p) => { phoneNames[p.id] = p.name; });
+    $("movedBar").hidden = !m.moved || movedSeen;
+    drawGuests();
+    fillSendTo();
+  }
+  let movedSeen = false;
+  $("movedOk").onclick = () => { movedSeen = true; $("movedBar").hidden = true; };
+  function drawGuests() {
     const box = $("guestList");
     box.innerHTML = "";
-    for (const g of list) {
-      const hours = Math.max(0, (g.expires - Date.now()) / 3600000);
+    const left = (t) => { const h = Math.max(0, (t - Date.now()) / 3600000); return h >= 1 ? Math.round(h) + " h" : Math.round(h * 60) + " min"; };
+    for (const g of [...codes.map((c) => ({ ...c, waiting: true })), ...people.filter((p) => p.guest)]) {
       const el = document.createElement("div");
       el.className = "guest";
       el.innerHTML = `<div class="head"><i class="dot ${g.online ? "on" : ""}"></i><b></b></div>
-        <div class="sub">${g.online ? "Connected" : "Waiting for them to scan"} · ends in ${hours >= 1 ? Math.round(hours) + " h" : Math.round(hours * 60) + " min"}</div>
-        ${openQr[g.id] ? `<div class="qr">${openQr[g.id]}</div>` : ""}
-        <div class="row"><button class="btn ghost" data-a="qr">${openQr[g.id] ? "Hide code" : "Show code"}</button><button class="btn ghost danger" data-a="end">End session</button></div>`;
+        <div class="sub">${g.waiting ? "Waiting for them to scan" : g.online ? "Connected" : "Not here right now"} · ends in ${left(g.expires)}</div>
+        ${g.waiting && openQr[g.id] ? `<div class="qr">${openQr[g.id]}</div>` : ""}
+        <div class="row">${g.waiting ? `<button class="btn ghost" data-a="qr">${openQr[g.id] ? "Hide code" : "Show code"}</button>` : ""}<button class="btn ghost danger" data-a="end">End now</button></div>`;
       el.querySelector("b").textContent = g.name;
-      el.querySelector('[data-a="qr"]').onclick = async () => {
+      const qr = el.querySelector('[data-a="qr"]');
+      if (qr) qr.onclick = async () => {
         if (openQr[g.id]) delete openQr[g.id];
         else {
-          const d = await (await fetch(`/desk/api/guest/${g.id}` + (userChoseIp ? "?ip=" + encodeURIComponent(userChoseIp) : ""))).json();
+          const r = await fetch(`/desk/api/guest/${g.id}` + (userChoseIp ? "?ip=" + encodeURIComponent(userChoseIp) : ""));
+          if (!r.ok) return toast(await r.text());
+          const d = await r.json();
           if (!d.svg) return toast("Connect the laptop to the hotspot first");
           openQr[g.id] = d.svg;
         }
-        setGuests(guests);
+        drawGuests();
       };
       el.querySelector('[data-a="end"]').onclick = async () => {
         delete openQr[g.id];
-        await fetch(`/desk/api/guest/${g.id}/end`, { method: "POST" });
-        toast(`${g.name}'s session ended`);
+        await fetch(`/desk/api/people/${g.id}`, { method: "DELETE" });
+        toast(`${g.name} is disconnected`);
       };
       box.appendChild(el);
     }
-    fillSendTo();
   }
 
-  // "Send to" appears when there's a choice: a guest session, or two or more of your own phones.
-  let people = [];   // your own phones that told us their name
+  // Who gets what you send. An open chat decides it; with one phone there is nothing to choose.
+  // Otherwise it is always a visible choice, so nothing goes to a friend by accident.
+  let chosen = "";   // picked by hand; a receiver that was only the default doesn't stick when a second phone joins
   function fillSendTo() {
-    const sel = $("toSel"), keep = sel.value;
+    const sel = $("toSel"), keep = chosen;
+    const open = people.find((p) => p.id === person);
+    const on = people.filter((p) => p.online);
     sel.innerHTML = "";
-    sel.add(new Option(people.length > 1 ? "All my phones" : "My phone", ""));
-    if (people.length > 1) people.forEach((p) => sel.add(new Option(`Only ${p.name}`, "dev:" + p.id)));
-    guests.forEach((g) => sel.add(new Option(`Guest · ${g.name}`, g.id)));
-    sel.value = [...sel.options].some((o) => o.value === keep) ? keep : "";
-    $("sendTo").hidden = !(guests.length || people.length > 1);
+    if (!open) sel.add(new Option("Choose…", ""));
+    for (const p of open ? [open] : people) sel.add(new Option(p.name + (p.guest ? " · guest" : "") + (p.online ? "" : " · gets it later"), p.id));
+    if (!open && on.length > 1) sel.add(new Option(`Everyone connected (${on.length})`, "all"));
+    sel.value = open ? open.id : people.length === 1 ? people[0].id : [...sel.options].some((o) => o.value === keep) ? keep : "";
+    $("sendTo").hidden = people.length < 2 && !open;
+    ta.placeholder = sel.value && sel.value !== "all" ? `Note to ${nameOf(sel.value)}…` : sel.value ? "Note to everyone connected…" : "Type a note…";
   }
-  const deviceNames = {};
-  function setPeople(list) {
-    people = list || [];
-    people.forEach((p) => { deviceNames[p.id] = p.name; });
-    fillSendTo();
+  $("toSel").onchange = () => { chosen = $("toSel").value; fillSendTo(); };
+  /** Resolves to a chat id or "all", asking when it isn't clear. Null = nothing was chosen. */
+  function pickTarget() {
+    if ($("toSel").value) return Promise.resolve($("toSel").value);
+    if (!people.length) { toast("Connect a phone first"); wantPair = true; layout(); loadPair(true); return Promise.resolve(null); }
+    return new Promise((res) => {
+      const on = people.filter((p) => p.online), box = $("whoList");
+      box.innerHTML = people.map((p) => {
+        const a = T.avatar(p.name, p.id);
+        return `<li data-id="${T.esc(p.id)}" tabindex="0" role="button"><span class="av ${a.tone === "accent" ? "" : a.tone} ${p.online ? "on" : ""}">${T.esc(a.ini)}</span><b>${T.esc(p.name)}</b><small>${p.online ? "here now" : "gets it when it connects"}</small></li>`;
+      }).join("") + (on.length > 1 ? `<li data-id="all" tabindex="0" role="button"><span class="av glow">${on.length}</span><b>Everyone connected</b><small>${on.map((p) => T.esc(p.name)).join(", ")}</small></li>` : "");
+      const done = (v) => { $("who").hidden = true; window.removeEventListener("keydown", esc, true); if (v) { chosen = v; fillSendTo(); } res(v); };
+      const esc = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(null); } };
+      box.onclick = (e) => { const li = e.target.closest("[data-id]"); if (li) done(li.dataset.id); };
+      box.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const li = e.target.closest("[data-id]"); if (li) done(li.dataset.id); } };
+      $("whoCancel").onclick = () => done(null);
+      window.addEventListener("keydown", esc, true);
+      $("who").hidden = false;
+      box.firstElementChild.focus();
+    });
   }
+  window.pickTarget = pickTarget;
+  window.targetName = (to) => (to === "all" ? "everyone connected" : nameOf(to));
   $("guestForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const r = await fetch("/desk/api/guest" + (userChoseIp ? "?ip=" + encodeURIComponent(userChoseIp) : ""), {
@@ -634,8 +730,7 @@
     const d = await r.json();
     $("guestName").value = "";
     if (d.svg) openQr[d.id] = d.svg;
-    guestNames[d.id] = d.name;
-    setGuests(guests.some((g) => g.id === d.id) ? guests : [...guests, { id: d.id, name: d.name, expires: d.expires, online: 0 }]);
+    drawGuests();
     toast(d.svg ? `Ask ${d.name} to scan the code` : "Connect the laptop to the hotspot, then press Show code");
   });
 
@@ -693,13 +788,13 @@
     toast("Files are in " + d.path);
   };
   $("repair").onclick = async () => {
-    if (!confirm("Unpair every phone? They'll need to scan a new code.")) return;
+    if (!confirm("Disconnect every phone? Each needs a new code to come back. Chats stay on this laptop.")) return;
     await fetch("/desk/api/repair", { method: "POST" });
     wantPair = true; layout(); loadPair(true);
-    toast("All phones unpaired. New code ready");
+    toast("All phones disconnected. New code ready");
   };
   $("clear").onclick = async () => {
-    if (!confirm("Clear the history on both devices? Files stay in your Tonefer folder.")) return;
+    if (!confirm("Delete every chat, here and on all phones? Files stay in your Tonefer folder.")) return;
     await fetch("/desk/api/clear", { method: "POST" });
   };
 
@@ -773,7 +868,7 @@
     }
   }
   $("speedTest").onclick = async () => {
-    const r = await fetch("/desk/api/speedtest", { method: "POST" });
+    const r = await fetch("/desk/api/speedtest", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ to: $("toSel").value }) });
     if (!r.ok) { toast(await r.text()); return; }
     $("speedTest").disabled = true;
     $("speedTest").textContent = "Testing… 16 MB each way";

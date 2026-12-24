@@ -194,13 +194,13 @@
         <div class="content">
           <p id="askTitle"></p>
           <p class="ask-code" id="askCode"></p>
-          <p class="small">Accept only if the phone shows the same number. It can then send to this laptop and see this history, like a phone that scanned the code.</p>
+          <p class="small">Accept only if the phone shows the same number. It gets its own private chat with this laptop, starting empty. It can't see your history or other phones.</p>
           <div class="ask-acts"><button class="btn" id="askNo">Decline</button><button class="btn primary" id="askYes">Accept</button></div>
         </div>
       </section>
 
       <section class="win" id="pairCard">
-        <div class="titlebar"><span class="box"></span><span class="title">Pair a phone</span></div>
+        <div class="titlebar"><span class="box"></span><span class="title">Connect a phone</span></div>
         <div class="content">
           <div class="qr" id="qr"></div>
           <div class="addr" id="addrRow" hidden>
@@ -213,6 +213,7 @@
             <li><span class="n" id="c2"></span><div id="c2t">Laptop joined it<small>Pick your phone in the Wi‑Fi list.</small></div></li>
             <li><span class="n" id="c3"></span><div>Scan with the phone camera<small>Then Chrome ⋮ → <mark>Add to Home screen</mark></small></div></li>
           </ol>
+          <p class="small" style="margin:12px 0 0">One code connects one phone. After it's used, a new code appears here.</p>
         </div>
       </section>
 
@@ -222,18 +223,26 @@
           <div id="connMark"></div>
           <h2 class="big">Phone connected.</h2>
           <p id="connText">Anything you send shows up there instantly.</p>
-          <button class="btn" id="pairAnother">Pair another phone</button>
+          <button class="btn" id="pairAnother">Connect another phone</button>
+        </div>
+      </section>
+
+      <section class="win" id="peopleCard">
+        <div class="titlebar"><span class="box" style="background:var(--warm)"></span><span class="title">Phones</span></div>
+        <div class="content">
+          <p class="small" id="peopleEmpty">Each phone you connect gets its own private chat here. It never sees anyone else's.</p>
+          <ul class="people-list" id="peopleList"></ul>
         </div>
       </section>
 
       <section class="win" id="guestCard">
-        <div class="titlebar"><span class="box" style="background:var(--glow)"></span><span class="title">Guest sessions</span></div>
+        <div class="titlebar"><span class="box" style="background:var(--glow)"></span><span class="title">Guests</span></div>
         <div class="content">
-          <p class="small">Let a friend send to this laptop. They scan their own code, see only their own transfers, and are cut off when you end the session.</p>
+          <p class="small">For a friend, for today. Their code connects one phone and stops working by itself after 12 hours.</p>
           <div id="guestList"></div>
           <form class="guest-new" id="guestForm">
             <input id="guestName" maxlength="30" placeholder="Friend's name" autocomplete="off">
-            <button class="btn" type="submit">Start session</button>
+            <button class="btn" type="submit">Make a code</button>
           </form>
         </div>
       </section>
@@ -272,14 +281,6 @@
           <b>Phone can't reach this laptop?</b>
           <span id="fwText"></span>
           <div class="cmd"><code id="fwFix"></code><button class="icon-btn" id="copyFix" title="Copy"></button></div>
-        </div>
-      </section>
-
-      <section class="win" id="peopleCard">
-        <div class="titlebar"><span class="box" style="background:var(--warm)"></span><span class="title">People</span></div>
-        <div class="content">
-          <p class="small" id="peopleEmpty">Phones that send you something with a name show up here. Their files go in their own folder.</p>
-          <ul class="people-list" id="peopleList"></ul>
         </div>
       </section>
 
@@ -336,12 +337,13 @@
 
       <div class="pane" id="paneTransfers">
         <div class="updatebar" id="updateBar" hidden><span id="updateMsg"></span><button class="btn" id="updateGo">Update now</button><button class="btn ghost" id="updateLater">Later</button></div>
+        <div class="updatebar" id="movedBar" hidden><span><b>Every phone now has its own private chat.</b> Phones used to share one history, so all of them were disconnected once. Connect yours again. Your old history is still here, under Phones → Earlier history.</span><button class="btn ghost" id="movedOk">OK</button></div>
         <div class="searchbar"><input id="search" type="search" placeholder="Search notes and file names…" autocomplete="off"></div>
         <div class="person-bar" id="personBar" hidden></div>
         <div class="scroll" id="scroll"><div class="timeline" id="timeline"></div></div>
         <div class="asks" id="asks"></div>
         <div class="uploads" id="uploads"></div>
-        <div class="sendto" id="sendTo" hidden><span>Send to</span><select id="toSel"></select></div>
+        <div class="sendto" id="sendTo" hidden><span>Send to</span><select id="toSel" aria-label="Who gets it"></select></div>
         <form class="composer" id="composer">
           <div class="attach-wrap">
             <button type="button" class="round" id="attach" title="Send files or a folder" aria-haspopup="menu"></button>
@@ -354,7 +356,7 @@
           <input type="file" id="file" multiple hidden>
           <input type="file" id="fileZip" multiple hidden>
           <input type="file" id="folderInput" webkitdirectory multiple hidden>
-          <textarea id="text" rows="1" placeholder="Type a note for your phone…"></textarea>
+          <textarea id="text" rows="1" placeholder="Type a note…"></textarea>
           <button class="round send" id="sendBtn" disabled title="Send"></button>
         </form>
         <div class="hint"><kbd>Enter</kbd> send · drop files anywhere · <kbd>Ctrl+V</kbd> paste image · <kbd>F1</kbd> instructions</div>
@@ -560,7 +562,7 @@
               <tr><td>Send several files as one</td><td><kbd>+</kbd> → <i>Files as one zip</i></td></tr>
               <tr><td>Unzip what the phone sent</td><td>Click the box icon on a zip. It unpacks next to it and opens the folder</td></tr>
               <tr><td>Big files</td><td>No size limit. Files move in small encrypted pieces, so a 5 GB video is fine</td></tr>
-              <tr><td>Let a friend send to you</td><td><i>Guest sessions</i> → type their name → <i>Start session</i>. They scan the code with their phone camera. They only see their own transfers; <i>End session</i> cuts them off</td></tr>
+              <tr><td>Let a friend send to you</td><td><i>Guests</i> → type their name → <i>Make a code</i>. It connects one phone, for 12 hours. They only see their own chat with you</td></tr>
               <tr><td>Choose where files are saved</td><td>Tools → <i>Change folder</i>, or tick <i>Ask where to save each file</i></td></tr>
               <tr><td>Find something old</td><td>Type in the search box above the history</td></tr>
               <tr><td>Browse photos, videos and files</td><td><i>Gallery</i> tab. Newest first, grouped by day. Click to view; arrow keys or the scroll wheel move to the next one; videos play at once</td></tr>
@@ -572,8 +574,9 @@
               <tr><td>Open or save a photo</td><td>Click it, then <i>Save</i></td></tr>
               <tr><td>Find received files</td><td>Tools → <i>Open Tonefer folder</i> (<code>~/Tonefer/Received</code>)</td></tr>
               <tr><td>Remove an item</td><td>The bin icon removes it from history on every device. Phones can delete what they sent themselves</td></tr>
-              <tr><td>Send to one phone only</td><td>With 2 or more phones connected, <i>Send to</i> → <i>Only &lt;name&gt;</i>. Phones tap a name at the top of their page</td></tr>
-              <tr><td>See who sent what</td><td><i>People</i> card on the left. Click a person to show only theirs; <i>Open their folder</i>; <i>Forget</i></td></tr>
+              <tr><td>Choose who gets it</td><td>With 2 or more phones, pick one in <i>Send to</i>, or click a phone under <i>Phones</i> to open its chat. <i>Everyone connected</i> reaches the phones that are here now, never someone who joins later</td></tr>
+              <tr><td>One chat per phone</td><td><i>Phones</i> card on the left. Click a phone for its chat, its folder, to delete the chat, or to <i>Remove</i> the phone. Removing cuts off that phone only</td></tr>
+              <tr><td>Your phone's old chat is missing</td><td>Click the phone under <i>Phones</i> → <i>Give back earlier chat</i>. Do this only for your own phone</td></tr>
               <tr><td>A folder for each person</td><td>On by default: what Asha sends goes to <code>Received/Asha</code>. Settings → <i>Save each person's files in their own folder</i></td></tr>
               <tr><td>Newest message</td><td>The history opens at the bottom and follows new messages. Scrolled up? The round <kbd>↓</kbd> shows how many are new</td></tr>
               <tr><td>Your name, how long to keep messages, storage</td><td><i>Settings</i> card on the left</td></tr>
@@ -597,11 +600,11 @@
             <h2><span>05</span> Troubleshooting</h2>
             <dl class="faq">
               <dt>Phone says "This site can't be reached"</dt>
-              <dd>Check that the laptop is on the phone's hotspot (the <i>Pair a phone</i> window shows the network). Then open the firewall: <code>sudo ufw allow 8765/tcp</code></dd>
+              <dd>Check that the laptop is on the phone's hotspot (the <i>Connect a phone</i> window shows the network). Then open the firewall: <code>sudo ufw allow 8765/tcp</code></dd>
               <dt>The QR code opens but nothing loads</dt>
-              <dd>Make sure Tonefer is still running on the laptop. Then type the address under the code into Chrome.</dd>
+              <dd>Make sure Tonefer is still running on the laptop. A phone that connected before can also type the address under the code into Chrome.</dd>
               <dt>The phone shows "Unpaired"</dt>
-              <dd>Someone used <i>Unpair all phones</i>. Scan the new code.</dd>
+              <dd>The phone was removed on the laptop, or the code it scanned was already used by another phone. Scan the code that is on the laptop now.</dd>
               <dt>Still stuck?</dt>
               <dd>Run <code>./run.sh doctor</code> in the Tonefer folder. It lists the addresses, the network and any firewall in the way.</dd>
             </dl>
@@ -715,6 +718,12 @@
   </div>
 </div>
 
+<div class="sheet who" id="who" hidden>
+  <div class="win" role="dialog" aria-label="Who gets it">
+    <div class="titlebar"><span class="box"></span><span class="title">Who gets it?</span></div>
+    <div class="content"><ul class="people-list" id="whoList"></ul><button class="btn ghost" id="whoCancel" style="width:100%;margin-top:12px;justify-content:center">Cancel</button></div>
+  </div>
+</div>
 <script src="/static/common.js"></script>
 <script src="/static/desk.js"></script>
 <script src="/static/editor.js"></script>

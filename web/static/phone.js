@@ -27,9 +27,10 @@
 
   let key = null, token = "";
 
+  const tokenOf = (k) => hex(nacl.hash(concat(k, enc.encode("tonefer-auth")))).slice(0, 64);
   function setKey(k) {
     key = k;
-    token = hex(nacl.hash(concat(key, enc.encode("tonefer-auth")))).slice(0, 64);
+    token = tokenOf(k);
   }
   function seal(bytes) {
     const nonce = nacl.randomBytes(24);
@@ -84,7 +85,13 @@
     } catch (_) { if (pm) peer = pm[1]; }
     applyPeer();
     if (m) {
-      try { localStorage.setItem(STORE, m[1]); } catch (_) {}
+      // Scanning a new code while an old one still works: the old key proves this is the same
+      // phone, so the laptop lets the chat carry on. Used once, then forgotten.
+      try {
+        const old = localStorage.getItem(STORE);
+        if (old && old !== m[1]) localStorage.setItem("tonefer.prev", old);
+        localStorage.setItem(STORE, m[1]);
+      } catch (_) {}
       history.replaceState(null, "", location.pathname); // drop key from the address bar
       return b64urlToBytes(m[1]);
     }
@@ -309,7 +316,8 @@
     if (!key) return;
     clearTimeout(timer);
     status("connecting");
-    ws = new WebSocket(`ws://${location.host}/ws?t=${token}&d=${DEVICE}`);
+    const prev = store.get("tonefer.prev");
+    ws = new WebSocket(`ws://${location.host}/ws?t=${token}&d=${DEVICE}` + (prev ? `&prev=${tokenOf(b64urlToBytes(prev))}` : ""));
     ws.onopen = () => sendMe();
     ws.onmessage = (e) => {
       let m;
@@ -317,6 +325,7 @@
       if (m.type === "hello") {
         T.hideLoader();
         retry = 0;
+        try { localStorage.removeItem("tonefer.prev"); } catch (_) {}
         items = m.items;
         features = m.features || [];
         if (m.peers) setPeers(m.peers);
@@ -329,6 +338,7 @@
         status((m.host || peer) + (m.guest ? " · guest" : ""), true);
         if (m.host) names.set("host", m.host);
         if (m.guest) opts.emptyText = "You're a guest on this laptop. Send a note, photos or files; only you and the laptop's owner see them.";
+        else if (peer === "laptop") opts.emptyText = "This chat is private: only you and this laptop see it. Send a note, photos or files.";
         draw(true);
       } else if (m.type === "item") {
         if (items.some((i) => i.id === m.item.id)) return;
@@ -349,7 +359,7 @@
       }
     };
     ws.onclose = (e) => {
-      if (e.code === 4001 || e.code === 1008) return unpair();
+      if (e.code === 4001 || e.code === 1008) return unpair(e.reason === "used" ? `This code was already used by another phone. Scan the one the ${peer} shows now.` : "");
       status(`${peer} offline`);
       checkPaired().then((ok) => {
         if (ok) timer = setTimeout(connect, Math.min(1000 * 2 ** retry++, 8000));

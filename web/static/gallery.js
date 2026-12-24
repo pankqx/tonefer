@@ -285,8 +285,10 @@
   }
   $("galTrash").onclick = async () => { await trash([...picked]); selecting = false; updateBar(); };
   $("galSend").onclick = async () => {
-    const r = await api("/desk/api/gallery/send", { ids: [...picked], to: ($("toSel") || {}).value || "" });
-    if (r.ok) { const d = await r.json(); toast(`Sent ${d.sent} to your phone`); clearPick(); } else toast("Couldn't send");
+    const to = await window.pickTarget();
+    if (!to) return;
+    const r = await api("/desk/api/gallery/send", { ids: [...picked], to });
+    if (r.ok) { const d = await r.json(); toast(`Sent ${d.sent} to ${window.targetName(to)}`); clearPick(); } else toast(await r.text());
   };
 
   // ---------- filters ----------
@@ -392,7 +394,7 @@
   $("lbNext").onclick = () => step(1);
   $("lbClose").onclick = close;
   $("lbFolder").onclick = () => api("/desk/api/gallery/open", { id: items[at].id, folder: true });
-  $("lbSend").onclick = async () => { const r = await api("/desk/api/gallery/send", { ids: [items[at].id], to: ($("toSel") || {}).value || "" }); toast(r.ok ? "Sent to your phone" : "Couldn't send"); };
+  $("lbSend").onclick = async () => { const id = items[at].id, to = await window.pickTarget(); if (!to) return; const r = await api("/desk/api/gallery/send", { ids: [id], to }); toast(r.ok ? `Sent to ${window.targetName(to)}` : await r.text()); };
   $("lbTrash").onclick = async () => {
     const id = items[at].id, keep = at;
     if (await trash([id])) { at = Math.min(keep, items.length - 1); if (at < 0) close(); else show(1); }
