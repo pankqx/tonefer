@@ -61,20 +61,35 @@ older servers send no `features`, ignore unknown message types and fields, and e
 - **Peer:** `{id, name, kind: "host" | "phone", online}`. The server itself is always first, with id
   `"host"`. A phone can send privately to the host (`to: "host"`).
 - **Private items** (`to` set) are sent only to the recipient and the sender, and the host sees all.
-  Everyone in a session shares that session's key, so this is a courtesy between people you trust,
-  not a separate lock. For a stranger, use a guest session: a different key.
+  With one key per phone this is a real lock: a phone never receives, and cannot download, anything
+  that isn't addressed to it.
 - Upload and zip start metas may add `device`, `by` and `to`; the finished item carries them.
-- The laptop sends privately to one of your own phones with `to: "dev:<device id>"` in its desk
-  API; the item gets `from: "host"`.
+- `from` and `by` on what a phone sends are filled in by the host from the key it used. Ids and names
+  a phone claims are only used for display, never to decide what it may see.
 
-### People the host remembers
+### One key per phone
 
-Hosts remember each `{device, name}` they see (from `me` and from upload/zip metas) in
-`contacts.json` (laptop: `~/.tonefer/contacts.json`; Android: the app's storage), with first and last
-seen times and the session. Nothing new goes on the wire for this. With *by person* on (default),
-received files are stored under `Received/<by>/`; guest sessions stay in `Received/Guest <name>/`.
-The laptop's desk API adds `GET /desk/api/people`, `POST /desk/api/people/<id>/open` and
-`DELETE /desk/api/people/<id>` (forget); these are local to the desk, not the phone protocol.
+- Every code holds a new key. The first phone to open `/ws` with it owns it, together with the device
+  id it sends (`&d=`). Another device using the same key is closed with `4001` and the reason `used`.
+  Until then the key can only be used for `/ws` and `/api/ping`. The host shows a new code at once.
+- A phone's `hello`, events and downloads cover **its own chat only**. A new phone gets `"items": []`.
+- A phone that scans a new code while it still has an old key may add `&prev=<old token>`. That
+  proves it is the same phone, so its chat carries on. The device id alone proves nothing: the same id
+  without `prev` starts with an empty chat.
+- "Everyone" is decided when an item is sent: the phones connected at that moment (the laptop), or
+  connected within the last ten minutes (the Android app's room). Later phones never get it.
+- Close reasons with `4001`: `used`, `removed`, `replaced` (the same phone connected with a newer key),
+  `bad key`.
+
+### What the laptop stores
+
+`~/.tonefer/phones.json` (mode 600) holds each phone's key, name, device id and when it was last here.
+Items carry `session` (the phone they belong to) or `aud` (the phones "everyone" meant); both stay on
+the laptop. With *by person* on (default), received files go to `Received/<name>/`, guests' files to
+`Received/Guest <name>/`. Up to 1.16 all phones shared one key: that key is deleted on the first start of
+1.17, and items without an owner are shown on the laptop only, as *Earlier history*.
+Desk API (this computer only): `GET /desk/api/people`, `POST /desk/api/people/<id>/open`, `…/clear`,
+`…/earlier`, `DELETE /desk/api/people/<id>`; `to` in the send calls is a phone's id or `"all"`.
 
 A frame that fails to decrypt closes the socket with code `4001`. Unpairing also closes it with `4001`, and later requests get `401`.
 
@@ -86,7 +101,7 @@ A frame that fails to decrypt closes the socket with code `4001`. Unpairing also
   "name": "IMG_2041.jpg", "size": 48213, "mime": "image/jpeg",    // file only
   "files": 12,                                    // zips built by Tonefer: how many files inside
   "from": "9f…", "by": "Asha", "to": "c1…",      // with features: sender id and name, private recipient
-  "session": "a1b2c3d4" }                         // guest sessions only
+  "session": "a1b2c3d4" }                         // guest codes on a phone only
 ```
 
 ## v2: big transfers and folders as zip
@@ -147,8 +162,9 @@ pairs by scanning its code with the camera; no app is needed there. Differences:
   them on the other side of the conversation unchanged.
 - Same `features` as the laptop (`names`, `private`, `delete`), so many phones can join one room,
   see each other in the people strip, send to everyone or privately, and delete what they sent.
-- **The room code stays the same** between sessions (the key is kept by the app), so phones that
-  scanned it once reconnect by themselves. *New code* rotates it and closes sockets with `4001`.
+- **Every phone in the room has its own key**, as above. The next code appears after each scan. Phones that
+  joined before reconnect by themselves until they are removed. A private item to someone who left is
+  delivered when they come back; it never goes to anyone else.
 - **Guest codes** work like the laptop's guest sessions: a separate key, its own `session` id on
   items, and only a private chat with the host phone.
 - History is kept in the app's storage (`history.json`) unless the owner turns it off. Files the host
@@ -162,6 +178,6 @@ The Android apps find and talk to each other directly with their own small proto
 - While a laptop view is open, it broadcasts its name to UDP port 8767 and answers `POST /n/who`.
 - `/n/hello`, `/n/reveal`, `/n/answer`, `/n/drop` run the key exchange. The laptop view shows the four
   digits and *Accept*; `POST /desk/api/connect {id, yes}` answers.
-- On yes, the phone gets the normal pairing key, sealed with the agreed key. From there everything on
-  this page applies as if it had scanned the code.
+- On yes, the phone gets a new key of its own, sealed with the agreed key. From there everything on
+  this page applies as if it had scanned a code. It starts with an empty chat.
 - With no laptop view open, all of these answer `403`.

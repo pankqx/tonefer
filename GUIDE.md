@@ -131,7 +131,7 @@ nmcli connection modify "Your Hotspot Name" connection.autoconnect yes connectio
 You only do this once per phone.
 
 1. Connect the phone and laptop (section 6). The phone hotspot is the simplest way.
-2. Open Tonefer on the laptop. The **Pair a phone** window shows a QR code and confirms which network the laptop is on.
+2. Open Tonefer on the laptop. The **Connect a phone** window shows a QR code and confirms which network the laptop is on.
 3. Pair the phone in one of these ways:
    - **Android app:** open it and tap **Scan pairing code**.
    - **Chrome:** point the camera at the code and open the link. Then choose ⋮ → **Add to Home screen**.
@@ -173,9 +173,15 @@ After the one-click setup, a session takes **two taps**:
 
 **Folders and big files.** There is no size limit. Files travel in small encrypted pieces, so a multi-gigabyte video or a folder of thousands of photos works, and a piece lost to a hotspot hiccup is simply sent again. A folder is zipped as it travels, with its sub-folders kept. Photos and videos are stored in the zip as they are (they don't compress further); documents are compressed. In a phone *browser*, files you receive are assembled in the browser's memory, so for files over about 1 GB to the phone use the Android app.
 
-**Guest sessions: a friend sends to your laptop.** In the laptop view open **Guest sessions**, type your friend's name and press **Start session**. Your friend joins the same hotspot and scans the code with their phone camera (no app needed). They get their own key: they see only what they and you exchange in that session, never your history, and their files land in `Received/Guest <name>`. A **Send to** switch appears above the message box so you can reply to them. Press **End session** to cut them off; sessions also end by themselves after 12 hours. Your own phone stays paired throughout.
+**Every phone has its own chat.** Each code connects one phone and gives it a key of its own; when it's used, a new code appears for the next phone. A phone that connects for the first time starts with an empty chat. It can't see your history, other phones, or what you send them. The **Phones** card on the left lists them: click one to open its chat, open its folder, delete the chat, or remove the phone. Removing cuts off only that phone.
 
-**Several phones at once.** Every phone that scans your laptop's code is in the same room. Each one shows a name (asked the first time; change it under **?**), and a strip of people appears at the top of the phone page. Tap a name to send to that person only: a lock marks private messages, and nobody else's screen shows them. Everyone in the room was given the same key, so keep the room for people you trust and use a guest session for anyone else.
+**Choosing who gets it.** With one phone connected, everything you send goes there. With more, pick someone under **Send to** (or open their chat); Tonefer asks if you haven't. **Everyone connected** reaches the phones that are here at that moment, never one that connects later.
+
+**Coming from version 1.16 or older?** Phones used to share one key and one history, so a friend's phone could see all of it. That key no longer works: connect every phone once more. Your old history stays on the laptop under **Phones → Earlier history**. To put it back on your own phone, click your phone in the list and press **Give back earlier chat**.
+
+**Guests: a friend sends to your laptop.** Open **Guests**, type your friend's name and press **Make a code**. They join the same network and scan it with their phone camera (no app needed). The code connects one phone and stops working after 12 hours, or when you press **End now**. Their files land in `Received/Guest <name>`.
+
+**Several phones at once.** Connect as many as you like, each with its own code. Every phone tells you its name the first time (they can change it under **?**); two phones never show the same name.
 
 **Deleting.** The bin on a message you sent offers **Delete for everyone** (gone from every phone and the laptop) or **Delete for me** (hidden on that phone only). The laptop can delete anything. If **Deleting a message also moves its file to the Trash** is ticked in Settings, the laptop also moves the file to the system Trash, where you can restore it.
 
@@ -291,19 +297,22 @@ If the page doesn't open: check the other phone is on the hotspot (not mobile da
 
 ## 8. Gallery: your photos, videos and files
 
-The **Gallery** tab in the laptop app (Ubuntu and Windows) shows every photo, video and file in your Pictures, Videos, Downloads, Desktop, Documents and Tonefer folders, newest first and grouped by day. Use **Folders → Add a folder** for anything else, such as an external drive.
+The **Gallery** tab in the laptop app (Ubuntu and Windows) shows everything on the computer, with a tab for each kind: photos, videos, PDFs, documents, music, zips, apps, code, everything else, and all of it together. It looks through your whole home folder and every drive that is plugged in (USB sticks, SD cards, a second disk, a Windows partition). System files, program files and hidden folders are left out. Icons and pictures inside code projects are left out too; one click shows them.
+
+- **Find:** search by name or folder, sort by newest, oldest, largest or name, or look at one drive.
+- **Leave something out:** **Folders → Leave out a folder**. The files stay where they are. Network drives aren't searched by themselves; use **Folders → Add a folder**.
 
 - **View:** click a photo or video. Arrow keys or the scroll wheel go to the next one. Videos start playing at once; Space pauses.
 - **Delete:** press Delete in the viewer, or press **Select**, pick several (Shift-click selects a range) and **Move to Trash**. Files go to the system Trash or Recycle Bin, so they can be restored.
 - **Edit:** open a photo and press **Edit** (or <kbd>E</kbd>). Crop by dragging on the photo (Free, Original, 1:1, 4:3, 3:4, 16:9, 9:16), turn left or right, mirror or flip, and change light, contrast and colour. **Save as copy** keeps the original and writes `name (edited).jpg` next to it. **Replace original** puts the original in the Trash first, so it can always be restored. Edits are applied to the full-size photo and keep its date and camera details. Works for JPG, PNG, WebP and BMP.
-- **Send:** **Send to phone** offers the file to your phone without copying it.
-- **Files** lists documents, archives and music; clicking one opens it in its normal app.
+- **Send:** **Send to phone** offers the file without copying it. With several phones it asks who gets it.
+- **PDFs** show their first page. PDFs and other files open in their normal app with a click. Programs and scripts are never started from the Gallery; Tonefer shows them in their folder.
 
 Photos are placed on the day they were **taken**: Tonefer reads the date stored inside each photo (and inside phone videos), or the date in names like `IMG_20241005_143022.jpg`. The first scan reads every file once and shows a live scanner while it works; the dates are remembered in `~/.tonefer/gallery-dates.json`, so later scans take a moment.
 
 Everything stays on the laptop. Thumbnails are cached in `~/.tonefer/thumbs`. Videos that the built-in player can't decode get an *Open in your video player* button; on Ubuntu, installing `gstreamer1.0-libav` lets most of them play inside Tonefer.
 
-On Android, open the menu → **Gallery** for the same timeline of the phone's photos and videos. Tap one to open the reels-style viewer: swipe up for the next, videos play as soon as they appear. The **Files** tab lists documents, archives, music and APKs once you allow *All files access*. Deleted items go to the system trash.
+On Android, open the menu → **Gallery** for the same on the phone and its SD card: photos, videos, PDFs, documents, music, zips, apps and other files, with search, sorting and select all. Tap a photo or video to open the reels-style viewer: swipe up for the next. Everything except photos and videos needs *All files access* once. Deleted items go to the system trash.
 
 ---
 
@@ -362,7 +371,7 @@ The installer handles the firewall rule and start-up.
 |---|---|
 | Phone shows *"This site can't be reached"* | Make sure the laptop is on the phone's hotspot. Then run `sudo ufw allow 8765/tcp`. |
 | QR code scans but the page is blank | Check that Tonefer is running: `systemctl --user status tonefer`, or start it with `./run.sh`. |
-| Phone shows **Unpaired** | Someone used *Unpair all phones*. Scan the new code. |
+| Phone shows **Unpaired** or **disconnected** | It was removed on the laptop, or another phone had already used that code. Scan the code the laptop shows now. After updating to 1.17, every phone connects once more. |
 | Slow transfers | Use USB tethering or a 5 GHz hotspot, and keep the devices close. |
 | Anything else | Run `cd ~/tonefer && ./run.sh doctor`. It lists addresses, the network and any firewall issues. |
 
@@ -383,6 +392,7 @@ Your files (`~/Tonefer`) and pairing (`~/.tonefer`) are kept. Delete those folde
 ## 14. Privacy and security
 
 - **Local only:** no servers, accounts, analytics or cloud. Data moves directly between your two devices.
-- **End-to-end encrypted:** every message and file is sealed with XSalsa20‑Poly1305 using a 256‑bit key that is shared only through the QR code.
+- **End-to-end encrypted:** every message and file is sealed with XSalsa20‑Poly1305 using a 256‑bit key that only that phone and the laptop have.
+- **One chat per phone:** a new phone starts empty and never sees your history or other phones.
 - **Laptop window is private:** it only opens on the laptop itself, so other devices can't reach it.
-- **Revocable:** *Unpair all phones* replaces the key immediately.
+- **Revocable:** *Remove phone* cuts off one phone at once; *Disconnect all phones* cuts off all of them.

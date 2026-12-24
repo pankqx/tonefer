@@ -23,7 +23,8 @@ Tonefer moves notes, photos, files and folders between a phone and a laptop over
 | `server.py` | The laptop app: aiohttp server, pairing, encryption, history, all routes (`/api/*` for phones, `/desk/*` for the laptop view) |
 | `transfer.py` | Protocol v2: chunked uploads/downloads of any size, streaming ZIP64 for folders |
 | `netinfo.py` | Picks addresses, reads the Wi-Fi name, detects the firewall; `./run.sh doctor` |
-| `gallery.py` | The Gallery tab: scans folders, reads photo dates, thumbnails, trash, and the photo editor's save (`save_edit`) |
+| `phones.py` | Every phone's own key, name and which messages it may see; codes for new phones and guests |
+| `gallery.py` | The Gallery tab: looks through the home folder and all drives, sorts files into kinds, reads photo dates, thumbnails, trash, and the photo editor's save (`save_edit`) |
 | `backup.py` | The Phone backup tab: finds every photo and video on an Android phone over `adb` (USB debugging) and copies or moves it into `~/Tonefer/Phone backup/<year>/<year>-<month>/`. State in `.backup/state.db` inside the library. Never deletes from the phone unless size and MD5 match |
 | `update.py` | One-click updates from GitHub Releases |
 | `web/desk/`, `web/phone/`, `web/static/` | Laptop and phone interfaces (plain HTML/JS, tweetnacl, IBM Plex Mono). `editor.js` is the Gallery photo editor, `backup.js` the Phone backup tab |
@@ -43,11 +44,11 @@ Tonefer moves notes, photos, files and folders between a phone and a laptop over
 ./run.sh doctor     # addresses, network, firewall: start here when a phone can't connect
 ```
 
-The laptop view is at http://127.0.0.1:8765/desk. Settings come from environment variables: `TONEFER_PORT` (8765), `TONEFER_FILES` (`~/Tonefer`), `TONEFER_HOME` (`~/.tonefer`, holds `pairing.key`, history, thumbnails).
+The laptop view is at http://127.0.0.1:8765/desk. Settings come from environment variables: `TONEFER_PORT` (8765), `TONEFER_FILES` (`~/Tonefer`), `TONEFER_HOME` (`~/.tonefer`, holds `phones.json` with one key per phone, history, thumbnails).
 
 ## How it works in one minute
 
-1. The laptop makes a 32-byte key and shows it in a QR link's `#fragment` (`http://<ip>:8765/#k=<key>`). Browsers never send the fragment anywhere.
+1. The laptop makes a 32-byte key for each phone and shows it in a QR link's `#fragment` (`http://<ip>:8765/#k=<key>`). Browsers never send the fragment anywhere. The first phone to use a code owns it. **A phone must never receive anything from another chat** (`PhoneBook.may_see` in `phones.py` decides); a new phone starts empty.
 2. Every body and WebSocket frame is NaCl `secretbox` (XSalsa20-Poly1305): `seal = nonce || box`. The token in `X-Tonefer-Token` only gates access; the key is the security.
 3. Small items go as one sealed body (v1). Big files and folders go as sealed 4 MB chunks that carry their transfer id, index and a last-chunk flag, so they can't be swapped, replayed or cut short, and they resume after a dropout (v2).
 4. The laptop view is served on `127.0.0.1` only, with a `Host` check against DNS rebinding.

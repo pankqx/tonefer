@@ -537,7 +537,7 @@
                 </ul>
               </li>
               <li><b>With the Android app:</b> open Tonefer on the phone while this window is open. The laptop appears under <i>Nearby</i>. Tap it, check the number, press <i>Accept</i> here. No code to scan.</li>
-              <li><b>Or scan the code.</b> Point the phone camera at the QR code in the <i>Pair a phone</i> window, then open the link. If scanning fails, type the address shown under the code into Chrome.</li>
+              <li><b>Or scan the code.</b> Point the phone camera at the QR code in the <i>Connect a phone</i> window, then open the link. If scanning fails, type the address shown under the code into Chrome.</li>
               <li><b>Keep it handy.</b> In Chrome on the phone, choose ⋮ → <i>Add to Home screen</i>. Or install the Android app (section 04).</li>
             </ol>
             <p class="note">You only pair once. The code updates itself if the laptop changes network.</p>
@@ -655,9 +655,10 @@
             <h2><span>06</span> Privacy and security</h2>
             <ul class="ticks">
               <li>Everything stays on your local network. There are no servers, accounts or cloud.</li>
-              <li>Every message and file is end-to-end encrypted (XSalsa20‑Poly1305) with a 256‑bit key shared only by the QR scan.</li>
+              <li>Every phone has its own 256‑bit key and its own chat with this laptop. A new phone starts empty and never sees your history or other phones.</li>
+              <li>Every message and file is end-to-end encrypted (XSalsa20‑Poly1305) with that key.</li>
               <li>This window only works on this laptop. Other devices can't open it.</li>
-              <li><i>Unpair all phones</i> changes the key immediately.</li>
+              <li><i>Phones</i> → <i>Remove phone</i> cuts off one phone at once. <i>Disconnect all phones</i> cuts off all of them.</li>
             </ul>
           </section>
           <footer class="doc-foot">
