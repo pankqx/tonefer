@@ -13,8 +13,6 @@ decrypt with that key is rejected.
 from __future__ import annotations
 
 import asyncio
-import base64
-import hashlib
 import json
 import mimetypes
 import os
@@ -27,7 +25,6 @@ import time
 import unicodedata
 import uuid
 import webbrowser
-from io import BytesIO
 from pathlib import Path
 
 import nacl.exceptions
@@ -39,6 +36,7 @@ import qrcode.image.svg
 import backup as bk
 import gallery as gal
 import nearby as nb
+import phones as ph
 import transfer as tx
 import update as up
 from aiohttp import WSMsgType, web
@@ -60,81 +58,6 @@ PARTIAL = APP_DIR / "partial"
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; "
        "media-src 'self' blob:; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'")
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "[::1]", "::1"}
-
-
-# --------------------------------------------------------------------------- #
-# Crypto
-# --------------------------------------------------------------------------- #
-class Key:
-    """A 32-byte secret shared with a phone, and everything derived from it."""
-
-    key: bytes
-
-    @property
-    def box(self) -> nacl.secret.SecretBox:
-        return nacl.secret.SecretBox(self.key)
-
-    @property
-    def token(self) -> str:
-        # Access gate only. Real protection is the key: payloads must decrypt.
-        return hashlib.sha512(self.key + b"tonefer-auth").hexdigest()[:64]
-
-    @property
-    def key_b64(self) -> str:
-        return base64.urlsafe_b64encode(self.key).decode().rstrip("=")
-
-    def seal(self, data: bytes) -> bytes:
-        return bytes(self.box.encrypt(data))  # nonce(24) || ciphertext
-
-    def open(self, data: bytes) -> bytes:
-        return self.box.decrypt(data)
-
-    def seal_json(self, obj) -> str:
-        return base64.b64encode(self.seal(json.dumps(obj).encode())).decode()
-
-    def open_json(self, s: str):
-        return json.loads(self.open(base64.b64decode(s)))
-
-
-class Vault(Key):
-    """Holds the owner's pairing key. Rotating it unpairs every phone."""
-
-    def __init__(self, path: Path):
-        self.path = path
-        if path.exists() and len(path.read_bytes()) == 32:
-            self.key = path.read_bytes()
-        else:
-            self.rotate()
-
-    def rotate(self) -> None:
-        self.key = nacl.utils.random(nacl.secret.SecretBox.KEY_SIZE)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_bytes(self.key)
-        try:
-            os.chmod(self.path, 0o600)
-        except OSError:
-            pass
-
-
-GUEST_HOURS = 12
-
-
-class Guest(Key):
-    """A guest session: a friend's phone gets its own key and sees only its own transfers.
-    Ending the session (or its expiry) cuts that phone off without touching yours."""
-
-    def __init__(self, name: str, gid: str | None = None, key: bytes | None = None, expires: float | None = None):
-        self.id = gid or uuid.uuid4().hex[:8]
-        self.name = name
-        self.key = key or nacl.utils.random(nacl.secret.SecretBox.KEY_SIZE)
-        self.expires = expires or time.time() + GUEST_HOURS * 3600
-
-    def dump(self) -> dict:
-        return {"id": self.id, "name": self.name, "key": base64.b64encode(self.key).decode(), "expires": self.expires}
-
-    @staticmethod
-    def load(d: dict) -> "Guest":
-        return Guest(d["name"], d["id"], base64.b64decode(d["key"]), d["expires"])
 
 
 # --------------------------------------------------------------------------- #
@@ -178,6 +101,11 @@ class History:
     def public(item: dict) -> dict:
         return {k: v for k, v in item.items() if k != "path"}
 
+    @staticmethod
+    def for_phone(item: dict) -> dict:
+        """What a phone is told. Not where the file is, nor who else got it."""
+        return {k: v for k, v in item.items() if k not in ("path", "session", "aud")}
+
     def public_list(self) -> list[dict]:
         return [self.public(i) for i in self.items]
 
@@ -187,40 +115,9 @@ def new_item(kind: str, origin: str, **extra) -> dict:
             "ts": int(time.time() * 1000), **extra}
 
 
-class Contacts:
-    """People whose phones told us their name (protocol "names"), kept after they leave, so the
-    laptop can file their things in their own folder and show them on the People card."""
-
-    def __init__(self, path: Path):
-        self.path = path
-        self.people: dict[str, dict] = {}
-        try:
-            self.people = {p["id"]: p for p in json.loads(path.read_text("utf-8")) if p.get("id")}
-        except (ValueError, OSError, TypeError, KeyError):
-            self.people = {}
-
-    def save(self) -> None:
-        tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(list(self.people.values()), ensure_ascii=False), "utf-8")
-        tmp.replace(self.path)
-
-    def seen(self, device: str, name: str, session: str | None = None) -> None:
-        if not device or device == "host":
-            return
-        now = int(time.time() * 1000)
-        p = self.people.get(device)
-        changed = p is None or p.get("name") != name or p.get("session") != session
-        if p is None:
-            p = self.people[device] = {"id": device, "first": now}
-        p.update(name=name, session=session)
-        # Writing on every reconnect is wasteful; a minute of precision is plenty for "last seen".
-        if changed or now - p.get("last", 0) > 60_000:
-            p["last"] = now
-            self.save()
-
-    def forget(self, device: str) -> None:
-        if self.people.pop(device, None) is not None:
-            self.save()
+def clean_id(s: str) -> str:
+    """A device id: hex digits only."""
+    return "".join(c for c in s if c in "0123456789abcdef")[:32]
 
 
 def safe_name(name: str) -> str:
@@ -321,20 +218,9 @@ class Tonefer:
     def __init__(self):
         APP_DIR.mkdir(parents=True, exist_ok=True)
         FILES_DIR.mkdir(parents=True, exist_ok=True)
-        self.vault = Vault(APP_DIR / "pairing.key")
         self.history = History(APP_DIR / "history.json")
-        self.contacts = Contacts(APP_DIR / "contacts.json")
-        self.phones: dict[web.WebSocketResponse, str | None] = {}   # socket -> guest id (None = owner)
-        # socket -> {"id": device id, "name": what the person called their phone} (protocol "names")
-        self.guests: dict[str, Guest] = {}
-        self.devices: dict[web.WebSocketResponse, dict] = {}
-        try:
-            for d in json.loads((APP_DIR / "guests.json").read_text("utf-8")):
-                g = Guest.load(d)
-                if g.expires > time.time():
-                    self.guests[g.id] = g
-        except (OSError, ValueError, KeyError):
-            pass
+        self.book = ph.PhoneBook(APP_DIR)
+        self.sockets: dict[web.WebSocketResponse, ph.Phone] = {}   # open connections and whose they are
         self.desks: set[web.WebSocketResponse] = set()
         self._net_checked = -1e9
         self._net_cache: dict = {}
@@ -355,36 +241,18 @@ class Tonefer:
         PARTIAL.mkdir(parents=True, exist_ok=True)
 
     # ---- broadcasting --------------------------------------------------- #
-    def key_of(self, sid: str | None) -> Key | None:
-        return self.vault if sid is None else self.guests.get(sid)
+    def online(self) -> list[ph.Phone]:
+        return list({p.id: p for p in self.sockets.values()}.values())
 
-    def save_guests(self) -> None:
-        path = APP_DIR / "guests.json"
-        path.write_text(json.dumps([g.dump() for g in self.guests.values()]), "utf-8")
-        try:
-            os.chmod(path, 0o600)
-        except OSError:
-            pass
-
-    async def to_phones(self, event: dict, sid: str | None = "*") -> None:
-        """Sends an event to phones, sealed with each phone's own key. sid "*" = every session."""
-        sealed: dict[str | None, str] = {}
-        for ws, s in list(self.phones.items()):
-            if sid != "*" and s != sid:
+    async def to_phones(self, event: dict, only=None) -> None:
+        """Sends an event to phones, each sealed with its own key. ``only`` picks which phones."""
+        for ws, p in list(self.sockets.items()):
+            if only is not None and not only(p):
                 continue
-            key = self.key_of(s)
-            if key is None:
-                continue
-            if s not in sealed:
-                sealed[s] = key.seal_json(event)
             try:
-                await ws.send_str(sealed[s])
+                await ws.send_str(p.seal_json(event))
             except Exception:
-                self.phones.pop(ws, None)
-
-    async def broadcast(self, event: dict, sid: str | None = "*") -> None:
-        await self.desk_send(event)
-        await self.to_phones(event, sid)
+                self.sockets.pop(ws, None)
 
     async def desk_send(self, event: dict) -> None:
         msg = json.dumps(event)
@@ -395,93 +263,47 @@ class Tonefer:
                 self.desks.discard(ws)
 
     async def announce_presence(self) -> None:
-        msg = json.dumps({"type": "presence", "phones": len(self.phones), "guests": self.guest_list(),
-                          "people": self.peers(None)[1:]})
-        for ws in list(self.desks):
-            try:
-                await ws.send_str(msg)
-            except Exception:
-                self.desks.discard(ws)
+        await self.desk_send({"type": "presence", **self.presence()})
 
-    @staticmethod
-    def visible(item: dict, sid: str | None, device: str | None) -> bool:
-        """A phone sees its own session's items, except private ones meant for someone else."""
-        if item.get("session") != sid:
-            return False
-        to = item.get("to")
-        return not to or to == device or item.get("from") == device
+    def presence(self) -> dict:
+        """What the laptop view needs to know about phones: who there is and who is connected."""
+        on = {p.id for p in self.online()}
+        return {"phones": len(on), "people": [
+            {"id": p.id, "name": p.name, "online": p.id in on, "guest": p.guest, "expires": int(p.expires * 1000)}
+            for p in self.book.active()], "moved": self.book.moved,
+            "codes": [{"id": p.id, "name": p.name, "expires": int(p.expires * 1000)}
+                      for p in self.book.phones.values() if p.guest and p.live and not p.claimed]}
 
     async def publish(self, item: dict) -> dict:
         self.history.add(item)
-        # Each phone only hears about its own session's items, and private items only reach
-        # their sender and recipient. The laptop sees everything.
-        event = {"type": "item", "item": History.public(item)}
-        await self.desk_send(event)
-        sealed: dict[str | None, str] = {}
-        for ws, sid in list(self.phones.items()):
-            if not self.visible(item, sid, (self.devices.get(ws) or {}).get("id")):
-                continue
-            key = self.key_of(sid)
-            if key is None:
-                continue
-            if sid not in sealed:
-                sealed[sid] = key.seal_json(event)
-            try:
-                await ws.send_str(sealed[sid])
-            except Exception:
-                self.phones.pop(ws, None)
+        # The laptop sees everything. A phone hears only about its own chat.
+        await self.desk_send({"type": "item", "item": History.public(item)})
+        await self.to_phones({"type": "item", "item": History.for_phone(item)}, lambda p: self.book.may_see(p, item))
         return item
 
-    # ---- names and who is connected (protocol "names") -------------------- #
+    # ---- names ------------------------------------------------------------ #
     def host_name(self) -> str:
         return str(self.config.get("name") or platform.node() or "Laptop")[:40]
 
-    def peers(self, sid: str | None) -> list[dict]:
-        """Everyone a phone in session sid can send to: the laptop, then each named phone."""
-        out = [{"id": "host", "name": self.host_name(), "kind": "host", "online": True}]
-        seen = set()
-        for ws, s in list(self.phones.items()):
-            d = self.devices.get(ws)
-            if s == sid and d and d["id"] not in seen:
-                seen.add(d["id"])
-                out.append({"id": d["id"], "name": d["name"], "kind": "phone", "online": True})
-        return out
+    def peers(self, p: ph.Phone) -> list[dict]:
+        """Who a phone can send to: this laptop. (Phones don't learn about each other.)"""
+        return [{"id": "host", "name": self.host_name(), "kind": "host", "online": True},
+                {"id": p.device or p.id, "name": p.name, "kind": "phone", "online": True}]
 
-    async def announce_peers(self, sid: str | None) -> None:
-        await self.to_phones({"type": "peers", "peers": self.peers(sid)}, sid)
-        await self.announce_presence()
-
-    def sender(self, meta: dict, sid: str | None) -> dict:
-        """from / by / to fields for an item, from what a phone sent (all optional)."""
-        out: dict = {}
-        dev = str(meta.get("device") or "")[:32]
-        if dev:
-            out["from"] = dev
-        by = str(meta.get("by") or "").strip()[:40]
-        if by:
-            out["by"] = by
-            if dev:
-                self.contacts.seen(dev, by, sid)
-        to = str(meta.get("to") or "")[:32]
-        if to and (to == "host" or any(d.get("id") == to for ws, d in self.devices.items() if self.phones.get(ws, "-") == sid)):
-            out["to"] = to
-        return out
-
-    def guest_list(self) -> list[dict]:
-        online = list(self.phones.values())
-        return [{"id": g.id, "name": g.name, "expires": int(g.expires * 1000), "online": online.count(g.id)}
-                for g in self.guests.values()]
+    @staticmethod
+    def sender(p: ph.Phone) -> dict:
+        """Who an item is from. Taken from the key it was sealed with, never from what the phone claims."""
+        return {"from": p.device or p.id, "by": p.name, "session": p.id}
 
     # ---- where files live ------------------------------------------------ #
-    def recv_dir(self, sid: str | None = None, by: str | None = None) -> Path:
+    def recv_dir(self, p: ph.Phone | None = None) -> Path:
         """Received files go in Received/, guests' in Received/Guest <name>/, and (Settings →
-        Sort by person, on by default) a named phone's in Received/<its name>/."""
+        Sort by person, on by default) a phone's in Received/<its name>/."""
         base = Path(self.config.get("received_dir") or FILES_DIR / "Received")
-        g = self.guests.get(sid) if sid else None
-        if g:
-            return base / f"Guest {safe_name(g.name)}"
-        if by and self.config.get("by_person", True):
-            return base / safe_name(by)
+        if p and p.guest:
+            return base / f"Guest {safe_name(p.name)}"
+        if p and p.name and self.config.get("by_person", True):
+            return base / safe_name(p.name)
         return base
 
     @staticmethod
@@ -492,16 +314,12 @@ class Tonefer:
         except ValueError:
             return str(dest)
 
-    @staticmethod
-    def tag(sid: str | None) -> dict:
-        return {"session": sid} if sid else {}
-
-    def store_file(self, folder: Path, name: str, data: bytes, mime: str | None, origin: str, sid: str | None = None) -> dict:
+    def store_file(self, folder: Path, name: str, data: bytes, mime: str | None, p: ph.Phone) -> dict:
         name = safe_name(name)
         dest = unique_path(folder, name)
         dest.write_bytes(data)
         mime = mime or mimetypes.guess_type(name)[0] or "application/octet-stream"
-        return new_item("file", origin, name=dest.name, size=len(data), mime=mime, path=self.rel(dest), **self.tag(sid))
+        return new_item("file", "phone", name=dest.name, size=len(data), mime=mime, path=self.rel(dest), **self.sender(p))
 
     # ---- middleware ----------------------------------------------------- #
     @web.middleware
@@ -526,14 +344,11 @@ class Tonefer:
                 raise web.HTTPForbidden(text="Only for the Tonefer app.")
         elif request.path.startswith("/api") or request.path == "/ws":
             token = request.headers.get("X-Tonefer-Token") or request.query.get("t", "")
-            if secrets_equal(token, self.vault.token):
-                request["key"], request["sid"] = self.vault, None
-            else:
-                now = time.time()
-                g = next((g for g in self.guests.values() if g.expires > now and secrets_equal(token, g.token)), None)
-                if g is None:
-                    raise web.HTTPUnauthorized(text="Not paired. Scan the QR code on your laptop.")
-                request["key"], request["sid"] = g, g.id
+            p = self.book.by_token(token)
+            # A code nobody has claimed can only be checked and claimed (by opening /ws).
+            if p is None or (not p.claimed and request.path not in ("/ws", "/api/ping")):
+                raise web.HTTPUnauthorized(text="Not connected. Scan the QR code on your laptop.")
+            request["phone"] = p
         resp = await handler(request)
         if getattr(resp, "prepared", False):
             return resp
@@ -550,25 +365,38 @@ class Tonefer:
 
     async def phone_ws(self, request):
         ws = web.WebSocketResponse(heartbeat=45, max_msg_size=4 * 1024 * 1024)  # generous: a busy upload delays pongs
+        p: ph.Phone = request["phone"]
+        dev = clean_id(request.query.get("d", ""))
+        new = not p.claimed
+        proof = self.book.by_token(request.query.get("prev", "")) if new and dev else None
+        mine = self.book.claim(p, dev, ph.guess_name(request.headers.get("User-Agent", "")))
         await ws.prepare(request)
-        key, sid = request["key"], request["sid"]
-        self.phones[ws] = sid
-        dev = "".join(c for c in request.query.get("d", "") if c in "0123456789abcdef")[:32]
-        if dev:
-            self.devices[ws] = {"id": dev, "name": "Phone"}
-        await self.announce_presence()
-        hello = {"type": "hello", "host": self.host_name(), "features": ["names", "private", "delete"],
-                 "peers": self.peers(sid),
-                 "items": [History.public(i) for i in self.history.items if self.visible(i, sid, dev or None)]}
-        if sid:
-            hello["guest"] = key.name
-        await ws.send_str(key.seal_json(hello))
+        if not mine:
+            # One code, one phone: a second phone with the same code gets nothing.
+            await ws.close(code=4001, message=b"used")
+            return ws
+        if new and proof is not None and proof is not p and proof.device == dev and not proof.guest and not p.guest:
+            # It scanned a new code while still holding a working key of its own. That key proves it
+            # is the same phone, so its chat carries on. A name or an id alone proves nothing.
+            self.adopt(p, [i for i in self.history.items if i.get("session") == proof.id])
+            self.book.drop(proof.id)
+        self.sockets[ws] = p
+        self.book.seen(p)
+        if new:
+            await self.welcome(p)
+        else:
+            await self.announce_presence()
+        hello = {"type": "hello", "host": self.host_name(), "features": ["names", "delete"], "peers": self.peers(p),
+                 "items": [History.for_phone(i) for i in self.history.items if self.book.may_see(p, i)]}
+        if p.guest:
+            hello["guest"] = p.name
+        await ws.send_str(p.seal_json(hello))
         try:
             async for msg in ws:
                 if msg.type != WSMsgType.TEXT:
                     continue
                 try:
-                    data = key.open_json(msg.data)
+                    data = p.open_json(msg.data)
                 except (nacl.exceptions.CryptoError, ValueError):
                     await ws.close(code=4001, message=b"bad key")
                     break
@@ -576,31 +404,41 @@ class Tonefer:
                 if kind == "text":
                     text = str(data.get("text", ""))[:100_000]
                     if text.strip():
-                        me = self.devices.get(ws) or {}
-                        extra = self.sender({"device": me.get("id"), "by": me.get("name"), "to": data.get("to")}, sid)
-                        await self.publish(new_item("text", "phone", text=text, **extra, **self.tag(sid)))
+                        await self.publish(new_item("text", "phone", text=text, **self.sender(p)))
                 elif kind == "me":
-                    dev = "".join(c for c in str(data.get("device", "")) if c in "0123456789abcdef")[:32]
-                    name = " ".join(str(data.get("name", "")).split())[:40] or "Phone"
-                    if dev:
-                        self.devices[ws] = {"id": dev, "name": name}
-                        self.contacts.seen(dev, name, sid)
-                        await self.announce_peers(sid)
+                    if self.book.rename(p, str(data.get("name", ""))):
+                        await self.to_phones({"type": "peers", "peers": self.peers(p)}, lambda x: x is p)
+                        await self.announce_presence()
                 elif kind == "delete":
-                    await self.phone_delete(ws, sid, str(data.get("id", "")))
+                    await self.phone_delete(p, str(data.get("id", "")))
         finally:
-            self.phones.pop(ws, None)
-            self.devices.pop(ws, None)
-            await self.announce_peers(sid)
+            self.sockets.pop(ws, None)
+            self.book.seen(p)
+            await self.announce_presence()
         return ws
 
-    async def phone_delete(self, ws, sid: str | None, item_id: str) -> None:
+    async def welcome(self, p: ph.Phone) -> None:
+        """A phone got a key of its own. Its older entry (same phone, connected before) is closed."""
+        for ws, x in list(self.sockets.items()):
+            if x.removed or self.book.get(x.id) is None:
+                self.sockets.pop(ws, None)
+                await ws.close(code=4001, message=b"replaced")
+        await self.announce_presence()
+        await self.desk_send({"type": "joined", "id": p.id, "name": p.name, "guest": p.guest,
+                              "earlier": len(self.book.earlier_items(p, self.history.items))})
+
+    def adopt(self, p: ph.Phone, items: list[dict]) -> int:
+        for i in items:
+            i["session"] = p.id
+        if items:
+            self.history.save()
+        return len(items)
+
+    async def phone_delete(self, p: ph.Phone, item_id: str) -> None:
         """Delete for everyone: only what this phone sent itself."""
         item = self.history.get(item_id)
-        me = (self.devices.get(ws) or {}).get("id")
-        if not item or item.get("session") != sid or not me or item.get("from") != me:
-            return
-        await self.remove_item(item_id)
+        if item and item.get("session") == p.id and item.get("origin") == "phone":
+            await self.remove_item(item_id)
 
     async def remove_item(self, item_id: str) -> dict | None:
         item = self.history.remove(item_id)
@@ -617,9 +455,9 @@ class Tonefer:
     async def phone_upload(self, request):
         if request.content_length and request.content_length > MAX_FILE + 1024:
             raise web.HTTPRequestEntityTooLarge(MAX_FILE, request.content_length)
-        key, sid = request["key"], request["sid"]
+        p = request["phone"]
         try:
-            meta = key.open_json(request.headers.get("X-Tonefer-Meta", ""))
+            meta = p.open_json(request.headers.get("X-Tonefer-Meta", ""))
         except (nacl.exceptions.CryptoError, ValueError):
             raise web.HTTPForbidden(text="Payload did not decrypt. Re-pair your phone.")
         name = str(meta.get("name", "file"))
@@ -632,16 +470,16 @@ class Tonefer:
             await meter.add(len(chunk))
         await meter.finish()
         try:
-            data = await asyncio.to_thread(key.open, bytes(buf))
+            data = await asyncio.to_thread(p.open, bytes(buf))
         except (nacl.exceptions.CryptoError, ValueError):
             raise web.HTTPForbidden(text="Payload did not decrypt. Re-pair your phone.")
-        item = self.store_file(self.recv_dir(sid), name, data, meta.get("mime"), "phone", sid)
+        item = self.store_file(self.recv_dir(p), name, data, meta.get("mime"), p)
         await self.publish(item)
         return web.json_response({"ok": True, "id": item["id"]})
 
     async def phone_file(self, request):
         item = self.history.get(request.match_info["id"])
-        if not item or item["kind"] != "file" or item.get("session") != request["sid"]:
+        if not item or item["kind"] != "file" or not self.book.may_see(request["phone"], item):
             raise web.HTTPNotFound()
         path = FILES_DIR / item["path"]
         if not path.exists():
@@ -652,7 +490,7 @@ class Tonefer:
             raise web.HTTPRequestEntityTooLarge(MAX_FILE, path.stat().st_size,
                                                 text="Update Tonefer on your phone to receive files this big.")
         data = await asyncio.to_thread(path.read_bytes)
-        sealed = await asyncio.to_thread(request["key"].seal, data)
+        sealed = await asyncio.to_thread(request["phone"].seal, data)
         return await self.stream_out(request, sealed, item["name"])
 
     async def stream_out(self, request, payload, label: str, total: int | None = None):
@@ -688,7 +526,7 @@ class Tonefer:
     # ---- big transfers (protocol v2) ------------------------------------ #
     def _meta(self, request, raw: str) -> dict:
         try:
-            meta = request["key"].open_json(raw.strip())
+            meta = request["phone"].open_json(raw.strip())
         except (nacl.exceptions.CryptoError, ValueError, TypeError):
             raise web.HTTPForbidden(text="Payload did not decrypt. Re-pair your phone.")
         if not isinstance(meta, dict):
@@ -715,7 +553,7 @@ class Tonefer:
         await resp.prepare(request)
         meter = Meter(self, "out", max(size - start * tx.DCHUNK, 0), item["name"])
         tid = item["id"]
-        key = request["key"]
+        key = request["phone"]
 
         def frame(fh, i: int) -> bytes:
             sealed = key.seal(tx.header(tid, i, i == frames - 1) + fh.read(tx.DCHUNK))
@@ -729,21 +567,23 @@ class Tonefer:
                     out = await asyncio.to_thread(frame, fh, i)
                     await resp.write(out)
                     await meter.add(len(out) - tx.FRAME_OVERHEAD)
+            await resp.write_eof()
+        except ConnectionResetError:
+            pass        # the phone stopped the download or left; it asks again from where it was
         finally:
             self.downloads -= 1
-        await resp.write_eof()
-        await meter.finish()
+            await meter.finish()
         return resp
 
     async def phone_zip_start(self, request):
         meta = self._meta(request, await request.text())
-        self.need_space(self._int(meta.get("size")), self.recv_dir(request["sid"]))
+        self.need_space(self._int(meta.get("size")), self.recv_dir(request["phone"]))
         zid = tx.new_id()
         z = await asyncio.to_thread(tx.ZipBuild, zid, str(meta.get("name") or "Tonefer"), "phone", PARTIAL,
                                     self._int(meta.get("files"), 0), self._int(meta.get("size")))
         z.meter = Meter(self, "in", max(z.expected_size, 0), z.name)
-        z.sid = request["sid"]
-        z.extra = self.sender(meta, z.sid)
+        z.sid = request["phone"].id
+        z.extra = self.sender(request["phone"])
         self.zips[zid] = z
         return web.json_response({"zip": zid, "name": z.name})
 
@@ -765,13 +605,13 @@ class Tonefer:
         name = safe_name(str(meta.get("name") or "file"))
         size = self._int(meta.get("size"))
         if not meta.get("zip"):
-            self.need_space(size, self.recv_dir(request["sid"]))
+            self.need_space(size, self.recv_dir(request["phone"]))
         mime = str(meta.get("mime") or "") or mimetypes.guess_type(name)[0] or "application/octet-stream"
         tid = tx.new_id()
         zid = meta.get("zip")
         if zid:
             z = self.zips.get(str(zid))
-            if z is None or z.zf is None or z.sid != request["sid"]:
+            if z is None or z.zf is None or z.sid != request["phone"].id:
                 raise web.HTTPNotFound(text="That zip is no longer open. Send the folder again.")
             async with z.lock:
                 busy = self.uploads.get(z.owner or "")
@@ -788,21 +628,21 @@ class Tonefer:
             inc = tx.Incoming(tid, name, mime, size, "phone", tmp=tmp)
             inc.fh = await asyncio.to_thread(open, tmp, "wb")
             inc.meter = Meter(self, "in", max(size, 0), name)
-        inc.sid = request["sid"]
-        inc.extra = self.sender(meta, inc.sid) if not zid else {}
+        inc.sid = request["phone"].id
+        inc.extra = self.sender(request["phone"])
         self.uploads[tid] = inc
         return web.json_response({"id": tid, "chunk": tx.CHUNK, "next": 0})
 
     async def phone_upload_state(self, request):
         inc = self.uploads.get(request.match_info["tid"])
-        if inc is None or inc.sid != request["sid"]:
+        if inc is None or inc.sid != request["phone"].id:
             raise web.HTTPNotFound(text="Unknown transfer")
         return web.json_response({"next": inc.next, "done": inc.done, "bytes": inc.bytes})
 
     async def phone_upload_chunk(self, request):
         tid = request.match_info["tid"]
         inc = self.uploads.get(tid)
-        if inc is None or inc.sid != request["sid"]:
+        if inc is None or inc.sid != request["phone"].id:
             raise web.HTTPNotFound(text="Unknown transfer. Send the file again.")
         index = self._int(request.match_info["index"])
         limit = tx.CHUNK + 4096
@@ -824,7 +664,7 @@ class Tonefer:
             if index > inc.next or inc.done:
                 return web.json_response({"ok": False, "next": inc.next, "done": inc.done}, status=409)
             try:
-                plain = await asyncio.to_thread(request["key"].open, bytes(buf))
+                plain = await asyncio.to_thread(request["phone"].open, bytes(buf))
             except (nacl.exceptions.CryptoError, ValueError):
                 raise web.HTTPForbidden(text="Payload did not decrypt. Re-pair your phone.")
             ctid, cindex, last, data = tx.parse(plain)
@@ -839,7 +679,7 @@ class Tonefer:
                 result["done"] = True
                 if inc.zip is None:
                     await inc.meter.finish()
-                    item = await asyncio.to_thread(self.finish_file, inc, self.recv_dir(inc.sid, getattr(inc, "extra", {}).get("by")))
+                    item = await asyncio.to_thread(self.finish_file, inc, self.recv_dir(request["phone"]))
                     await self.publish(item)
                     result["item"] = item["id"]
             return web.json_response(result)
@@ -848,7 +688,7 @@ class Tonefer:
         dest = unique_path(folder, safe_name(inc.name))
         shutil.move(str(inc.tmp), dest)
         return new_item("file", inc.origin, name=dest.name, size=dest.stat().st_size, mime=inc.mime,
-                        path=self.rel(dest), **getattr(inc, "extra", {}), **self.tag(inc.sid))
+                        path=self.rel(dest), **inc.extra)
 
     async def finish_zip(self, z: tx.ZipBuild, folder: Path) -> dict:
         tmp = await asyncio.to_thread(z.finish)
@@ -858,7 +698,7 @@ class Tonefer:
         if z.meter is not None:
             await z.meter.finish()
         item = new_item("file", z.origin, name=dest.name, size=dest.stat().st_size, mime="application/zip",
-                        path=self.rel(dest), files=z.count, **getattr(z, "extra", {}), **self.tag(z.sid))
+                        path=self.rel(dest), files=z.count, **z.extra)
         z.item = item["id"]
         await self.publish(item)
         return item
@@ -866,7 +706,7 @@ class Tonefer:
     async def phone_zip_finish(self, request):
         self._meta(request, await request.text())  # proves the sender has the key
         z = self.zips.get(request.match_info["zid"])
-        if z is None or z.sid != request["sid"]:
+        if z is None or z.sid != request["phone"].id:
             raise web.HTTPNotFound(text="That zip is no longer open. Send the folder again.")
         async with z.lock:
             if getattr(z, "item", None):  # already finished (a retry)
@@ -874,14 +714,14 @@ class Tonefer:
             busy = self.uploads.get(z.owner or "")
             if busy is not None and not busy.done:
                 return web.json_response({"ok": False, "busy": busy.id, "next": busy.next}, status=409)
-            item = await self.finish_zip(z, self.recv_dir(z.sid, getattr(z, "extra", {}).get("by")))
+            item = await self.finish_zip(z, self.recv_dir(request["phone"]))
         for tid in [t for t, inc in self.uploads.items() if inc.zip is z]:
             self.uploads.pop(tid, None)
         return web.json_response({"ok": True, "item": item["id"]})
 
     async def phone_upload_cancel(self, request):
         inc = self.uploads.get(request.match_info["tid"])
-        if inc is not None and inc.sid != request["sid"]:
+        if inc is not None and inc.sid != request["phone"].id:
             inc = None
         else:
             self.uploads.pop(request.match_info["tid"], None)
@@ -892,7 +732,7 @@ class Tonefer:
 
     async def phone_zip_cancel(self, request):
         z = self.zips.get(request.match_info["zid"])
-        if z is not None and z.sid != request["sid"]:
+        if z is not None and z.sid != request["phone"].id:
             z = None
         else:
             self.zips.pop(request.match_info["zid"], None)
@@ -933,8 +773,9 @@ class Tonefer:
         """Drops transfers the phone walked away from, so half files don't pile up."""
         while True:
             await asyncio.sleep(60)
-            for g in [g for g in self.guests.values() if g.expires <= time.time()]:
-                await self.end_guest(g.id)
+            for p in [p for p in self.book.phones.values() if p.guest and not p.removed and not p.live]:
+                await self.cut_off(p.id)
+            self.book.prune()
             await self.prune_history()
             now = time.monotonic()
             for tid, inc in list(self.uploads.items()):
@@ -959,9 +800,7 @@ class Tonefer:
         await ws.prepare(request)
         self.desks.add(ws)
         await ws.send_str(json.dumps({"type": "hello", "host": self.host_name(),
-                                      "items": self.history.public_list(), "guests": self.guest_list(),
-                                      "update": self.update_info(),
-                                      "phones": len(self.phones), "people": self.peers(None)[1:],
+                                      "items": self.history.public_list(), "update": self.update_info(), **self.presence(),
                                       "version": VERSION}))
         try:
             async for _ in ws:
@@ -975,30 +814,38 @@ class Tonefer:
         text = str(body.get("text", ""))[:100_000]
         if not text.strip():
             raise web.HTTPBadRequest(text="Empty message")
-        to = body.get("to")
-        item = await self.publish(new_item("text", "laptop", text=text, **self.private(to), **self.tag(self.target(to))))
+        item = await self.publish(new_item("text", "laptop", text=text, **self.target(body.get("to"))))
         return web.json_response(History.public(item))
 
-    def target(self, to) -> str | None:
-        """Which session a laptop → phone item is for: a guest id, or None for your own phone(s)."""
-        return to if to and to in self.guests else None
-
-    @staticmethod
-    def private(to) -> dict:
-        """"dev:<id>" sends to one of your own phones only."""
+    def target(self, to) -> dict:
+        """Who a laptop → phone item is for. One phone by default. "all" reaches the phones that are
+        connected at this moment, by name: someone who joins later never sees it."""
         to = str(to or "")
-        return {"from": "host", "to": to[4:36]} if to.startswith("dev:") and len(to) > 4 else {}
+        if to == "all":
+            on = [p.id for p in self.online() if p.claimed]
+            if not on:
+                raise web.HTTPConflict(text="No phone is connected right now.")
+            return {"from": "host", "session": on[0]} if len(on) == 1 else {"from": "host", "aud": on}
+        p = self.book.get(to) if to else None
+        if p is None and not to:
+            active = self.book.active()
+            on = [x for x in active if x in self.sockets.values()]
+            p = active[0] if len(active) == 1 else on[0] if len(on) == 1 else None
+            if p is None:
+                raise web.HTTPConflict(text="Choose who gets it first." if active else "Connect a phone first.")
+        if p is None or not p.claimed or not p.live:
+            raise web.HTTPConflict(text="That phone isn't connected to this laptop any more.")
+        return {"from": "host", "session": p.id}
 
     async def desk_upload(self, request):
         """Laptop → phone. Streams straight to disk (no size limit). With ?zip=Name, every file
         goes into one archive; each file part may be preceded by "path", "size" and "mtime" fields."""
+        to = self.target(request.query.get("to"))   # before anything is written
         reader = await request.multipart()
         zname = request.query.get("zip")
         z = await asyncio.to_thread(tx.ZipBuild, tx.new_id(), zname, "laptop", PARTIAL) if zname else None
-        to = self.target(request.query.get("to"))
         if z is not None:
-            z.sid = to
-            z.extra = self.private(request.query.get("to"))
+            z.extra = to
         sent: list[dict] = []
         fields: dict[str, str] = {}
         try:
@@ -1026,7 +873,7 @@ class Tonefer:
                     if not mime or mime == "application/octet-stream":
                         mime = mimetypes.guess_type(name)[0] or "application/octet-stream"
                     item = new_item("file", "laptop", name=dest.name, size=dest.stat().st_size, mime=mime,
-                                    path=self.rel(dest), **self.private(request.query.get("to")), **self.tag(to))
+                                    path=self.rel(dest), **to)
                     await self.publish(item)
                     sent.append(History.public(item))
                 fields = {}
@@ -1043,6 +890,7 @@ class Tonefer:
     async def desk_send_folder(self, request):
         """Opens the system folder picker, zips the chosen folder and offers it to the phone."""
         body = await request.json() if request.can_read_body else {}
+        to = self.target((body or {}).get("to"))
         path = (body or {}).get("path")
         if not path:
             path = await asyncio.to_thread(tx.pick_folder)
@@ -1080,8 +928,7 @@ class Tonefer:
             raise web.HTTPBadRequest(text=f"Couldn't zip {src.name}: {e}")
         await self.desk_send({"type": "zipping", "id": pid, "name": name, "finished": True})
         item = new_item("file", "laptop", name=dest.name, size=dest.stat().st_size, mime="application/zip",
-                        path=self.rel(dest), files=count, **self.private((body or {}).get("to")),
-                        **self.tag(self.target((body or {}).get("to"))))
+                        path=self.rel(dest), files=count, **to)
         await self.publish(item)
         return web.json_response(History.public(item))
 
@@ -1171,7 +1018,7 @@ class Tonefer:
             if e is None or not os.path.exists(e.path):
                 continue
             mime = mimetypes.guess_type(e.name)[0] or "application/octet-stream"
-            await self.publish(new_item("file", "laptop", name=e.name, size=e.size, mime=mime, path=e.path, **self.tag(to)))
+            await self.publish(new_item("file", "laptop", name=e.name, size=e.size, mime=mime, path=e.path, **to))
             sent += 1
         return web.json_response({"sent": sent})
 
@@ -1367,48 +1214,45 @@ class Tonefer:
         finally:
             self.updating = False
 
-    # ---- guest sessions --------------------------------------------------- #
-    def guest_qr(self, g: Guest, ip: str) -> dict:
-        url = f"http://{ip}:{PORT}/#k={g.key_b64}" if ip else ""
+    # ---- codes and phones ------------------------------------------------- #
+    async def code(self, request, p: ph.Phone) -> dict:
+        """A QR code holding one phone's key."""
+        addrs = await asyncio.to_thread(netinfo.addresses)
+        ips = [d["ip"] for d in addrs]
+        chosen = request.query.get("ip")
+        if chosen not in ips:
+            chosen = ips[0] if ips else ""
+        url = f"http://{chosen}:{PORT}/#k={p.key_b64}" if chosen else ""
         svg = ""
         if url:
             img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1)
             svg = img.to_string(encoding="unicode")
-        return {"id": g.id, "name": g.name, "expires": int(g.expires * 1000), "url": url, "svg": svg,
-                "online": list(self.phones.values()).count(g.id)}
+        return {"id": p.id, "name": p.name, "expires": int(p.expires * 1000), "url": url, "svg": svg, "ip": chosen, "addrs": addrs}
 
     async def desk_guest_start(self, request):
         body = await request.json() if request.can_read_body else {}
-        name = " ".join(str((body or {}).get("name") or "").split())[:30] or f"Guest {len(self.guests) + 1}"
-        g = Guest(name)
-        self.guests[g.id] = g
-        self.save_guests()
+        name = " ".join(str((body or {}).get("name") or "").split())[:30] or "Guest"
+        p = self.book.guest(name)
         await self.announce_presence()
-        return await self.desk_guest_show(request, g.id)
+        return web.json_response(await self.code(request, p))
 
-    async def desk_guest_show(self, request, gid: str | None = None):
-        g = self.guests.get(gid or request.match_info["id"])
-        if g is None:
-            raise web.HTTPNotFound(text="That guest session has ended.")
-        ips = [d["ip"] for d in await asyncio.to_thread(netinfo.addresses)]
-        chosen = request.query.get("ip")
-        if chosen not in ips:
-            chosen = ips[0] if ips else ""
-        return web.json_response(self.guest_qr(g, chosen))
+    async def desk_guest_show(self, request):
+        p = self.book.get(request.match_info["id"])
+        if p is None or not p.live or p.claimed:
+            raise web.HTTPNotFound(text="That code was used already. Start a new session.")
+        return web.json_response(await self.code(request, p))
 
-    async def end_guest(self, gid: str) -> None:
-        if self.guests.pop(gid, None) is None:
-            return
-        self.save_guests()
-        for ws, s in list(self.phones.items()):
-            if s == gid:
-                self.phones.pop(ws, None)
-                await ws.close(code=4001, message=b"session ended")
+    async def cut_off(self, sid: str) -> ph.Phone | None:
+        """Removes one phone: its key stops working at once. Other phones notice nothing."""
+        p = self.book.remove(sid)
+        if p is not None and not any(i.get("session") == sid for i in self.history.items):
+            self.book.drop(sid)     # nothing to keep its name for
+        for ws, x in list(self.sockets.items()):
+            if x.id == sid:
+                self.sockets.pop(ws, None)
+                await ws.close(code=4001, message=b"removed")
         await self.announce_presence()
-
-    async def desk_guest_end(self, request):
-        await self.end_guest(request.match_info["id"])
-        return web.json_response({"ok": True})
+        return p
 
     # ---- where received files are saved ----------------------------------- #
     def save_info(self) -> dict:
@@ -1474,8 +1318,8 @@ class Tonefer:
         if "name" in body:
             name = " ".join(str(body["name"] or "").split())[:40]
             self.config.set(name=name)
-            for sid in {None, *self.guests.keys()}:
-                await self.to_phones({"type": "peers", "peers": self.peers(sid)}, sid)
+            for p in self.online():
+                await self.to_phones({"type": "peers", "peers": self.peers(p)}, lambda x, p=p: x is p)
         if "history_days" in body:
             days = self._int(body["history_days"], 0)
             self.config.set(history_days=days if days in self.HISTORY_DAYS else 0)
@@ -1574,16 +1418,7 @@ class Tonefer:
             "Content-Disposition": f"{disp}; filename*=UTF-8''{quote(item['name'])}"})
 
     async def desk_pair(self, request):
-        addrs = await asyncio.to_thread(netinfo.addresses)
-        ips = [d["ip"] for d in addrs]
-        chosen = request.query.get("ip")
-        if chosen not in ips:
-            chosen = ips[0] if ips else ""
-        url = f"http://{chosen}:{PORT}/#k={self.vault.key_b64}" if chosen else ""
-        svg = ""
-        if url:
-            img = qrcode.make(url, image_factory=qrcode.image.svg.SvgPathImage, box_size=10, border=1)
-            svg = img.to_string(encoding="unicode")
+        d = await self.code(request, self.book.invite())
         now = time.monotonic()
         if now - self._net_checked > 20:
             self._net_cache = {
@@ -1591,14 +1426,16 @@ class Tonefer:
                 "firewall": await asyncio.to_thread(netinfo.firewall_hint, PORT),
             }
             self._net_checked = now
-        return web.json_response({"addrs": addrs, "ip": chosen, "url": url, "svg": svg,
-                                  "address": f"{chosen}:{PORT}" if chosen else "",
-                                  "phones": len(self.phones), **self._net_cache})
+        return web.json_response({**d, "address": f"{d['ip']}:{PORT}" if d["ip"] else "",
+                                  "phones": len(self.online()), **self._net_cache})
 
     async def desk_speedtest(self, request):
-        if not self.phones:
+        on = self.online()
+        if not on:
             raise web.HTTPConflict(text="Connect a phone first.")
-        await self.to_phones({"type": "speedtest", "bytes": SPEEDTEST_BYTES}, None)
+        body = await request.json() if request.can_read_body else {}
+        who = next((p for p in on if p.id == (body or {}).get("to")), on[0])
+        await self.to_phones({"type": "speedtest", "bytes": SPEEDTEST_BYTES}, lambda p: p is who)
         return web.json_response({"ok": True, "bytes": SPEEDTEST_BYTES})
 
     async def desk_hotspot_get(self, request):
@@ -1641,12 +1478,10 @@ class Tonefer:
                 self.hotspot_status = f"Auto-join error: {e}"
 
     async def desk_repair(self, request):
-        self.vault.rotate()
-        for ws in list(self.phones):
+        self.book.remove_all()
+        for ws in list(self.sockets):
             await ws.close(code=4001, message=b"unpaired")
-        self.phones.clear()
-        self.guests.clear()
-        self.save_guests()
+        self.sockets.clear()
         await self.announce_presence()
         return web.json_response({"ok": True})
 
@@ -1659,36 +1494,84 @@ class Tonefer:
         await self.broadcast({"type": "cleared"})
         return web.json_response({"ok": True})
 
-    # ---- people (saved contacts) ---------------------------------------- #
+    # ---- people ----------------------------------------------------------- #
+    EARLIER = "earlier"    # the row for messages from before phones had their own chats
+
     def people_info(self) -> list[dict]:
-        online = {d["id"] for d in self.devices.values() if d.get("id")}
+        on = {p.id for p in self.online()}
+        chats: dict[str, list[dict]] = {}
+        for i in self.history.items:
+            for sid in ([i["session"]] if i.get("session") else i.get("aud") or [self.EARLIER]):
+                chats.setdefault(sid, []).append(i)
+
+        def row(sid: str, items: list[dict], **more) -> dict:
+            files = [i for i in items if i.get("kind") == "file"]
+            return {"id": sid, "messages": len(items), "files": len(files), "bytes": sum(int(i.get("size") or 0) for i in files),
+                    "photos": sum(1 for i in files if str(i.get("mime", "")).startswith(("image/", "video/"))), **more}
+
         out = []
-        for p in sorted(self.contacts.people.values(), key=lambda p: -p.get("last", 0)):
-            sent = [i for i in self.history.items if i.get("from") == p["id"]]
-            got = [i for i in self.history.items if i.get("to") == p["id"]]
-            files = [i for i in sent if i.get("kind") == "file"]
-            g = self.guests.get(p.get("session")) if p.get("session") else None
-            folder = self.recv_dir(p.get("session") if g else None, p["name"])
-            out.append({**p, "online": p["id"] in online, "sent": len(sent), "got": len(got),
-                        "files": len(files), "bytes": sum(int(i.get("size") or 0) for i in files),
-                        "photos": sum(1 for i in files if str(i.get("mime", "")).startswith(("image/", "video/"))),
-                        "folder": str(folder), "folder_exists": folder.is_dir(),
-                        "guest": g.name if g else None})
+        for p in self.book.active():
+            folder = self.recv_dir(p)
+            out.append(row(p.id, chats.pop(p.id, []), name=p.name, online=p.id in on, guest=p.guest, last=int(p.last * 1000),
+                           folder_exists=folder.is_dir() and folder != self.recv_dir(), active=True,
+                           earlier=len(self.book.earlier_items(p, self.history.items))))
+        gone = chats.pop(self.EARLIER, [])
+        for sid, items in chats.items():
+            p = self.book.get(sid)
+            out.append(row(sid, items, name=p.name if p else "A removed phone", online=False, guest=bool(p and p.guest),
+                           last=max(i["ts"] for i in items), folder_exists=False, active=False, earlier=0))
+        if gone:
+            out.append(row(self.EARLIER, gone, name="Earlier history", online=False, guest=False,
+                           last=max(i["ts"] for i in gone), folder_exists=False, active=False, earlier=0))
         return out
 
     async def desk_people(self, request):
         return web.json_response({"people": self.people_info()})
 
+    def _phone(self, request) -> ph.Phone:
+        p = self.book.get(request.match_info["id"])
+        if p is None:
+            raise web.HTTPNotFound(text="Unknown phone")
+        return p
+
     async def desk_person_open(self, request):
-        p = next((x for x in self.people_info() if x["id"] == request.match_info["id"]), None)
-        if not p:
-            raise web.HTTPNotFound(text="Unknown person")
-        folder = Path(p["folder"])
-        reveal(folder if folder.is_dir() else Path(self.config.get("received_dir") or FILES_DIR / "Received"))
+        folder = self.recv_dir(self._phone(request))
+        reveal(folder if folder.is_dir() else self.recv_dir())
         return web.json_response({"path": str(folder)})
 
-    async def desk_person_forget(self, request):
-        self.contacts.forget(request.match_info["id"])
+    async def desk_person_remove(self, request):
+        """Cuts a phone off. Its chat stays on this laptop until you delete it."""
+        await self.cut_off(self._phone(request).id)
+        return web.json_response({"people": self.people_info()})
+
+    async def desk_person_earlier(self, request):
+        """Gives a phone its own older chat back. Only from here, never because a phone asks."""
+        p = self._phone(request)
+        if not p.live or not p.claimed:
+            raise web.HTTPConflict(text="That phone isn't connected to this laptop any more.")
+        n = self.adopt(p, self.book.earlier_items(p, self.history.items))
+        items = [History.for_phone(i) for i in self.history.items if self.book.may_see(p, i)]
+        await self.to_phones({"type": "hello", "host": self.host_name(), "features": ["names", "delete"],
+                              "peers": self.peers(p), "items": items}, lambda x: x is p)
+        await self.desk_send({"type": "items", "items": self.history.public_list()})
+        return web.json_response({"moved": n, "people": self.people_info()})
+
+    async def desk_person_clear(self, request):
+        """Deletes one chat, here and on that phone. Files already saved stay."""
+        sid = request.match_info["id"]
+        def in_chat(i):
+            return i.get("session") == sid or (sid == self.EARLIER and not i.get("session") and not i.get("aud"))
+        self.history.items = [i for i in self.history.items if not in_chat(i)]
+        self.history.save()
+        p = self.book.get(sid)
+        if p is not None:
+            left = [History.for_phone(i) for i in self.history.items if self.book.may_see(p, i)]
+            await self.to_phones({"type": "cleared"}, lambda x: x is p)
+            for i in left:
+                await self.to_phones({"type": "item", "item": i}, lambda x: x is p)
+            if p.removed:
+                self.book.drop(sid)
+        await self.desk_send({"type": "items", "items": self.history.public_list()})
         return web.json_response({"people": self.people_info()})
 
     async def desk_open_folder(self, request):
@@ -1729,7 +1612,9 @@ class Tonefer:
         r.add_post("/desk/api/open-folder", self.desk_open_folder)
         r.add_get("/desk/api/people", self.desk_people)
         r.add_post("/desk/api/people/{id}/open", self.desk_person_open)
-        r.add_delete("/desk/api/people/{id}", self.desk_person_forget)
+        r.add_delete("/desk/api/people/{id}", self.desk_person_remove)
+        r.add_post("/desk/api/people/{id}/earlier", self.desk_person_earlier)
+        r.add_post("/desk/api/people/{id}/clear", self.desk_person_clear)
         r.add_post("/desk/api/send-folder", self.desk_send_folder)
         r.add_post("/desk/api/extract/{id}", self.desk_extract)
         r.add_get("/desk/api/gallery", self.desk_gallery)
@@ -1749,7 +1634,6 @@ class Tonefer:
         r.add_post("/desk/api/update/auto", self.desk_update_set)
         r.add_post("/desk/api/guest", self.desk_guest_start)
         r.add_get("/desk/api/guest/{id}", self.desk_guest_show)
-        r.add_post("/desk/api/guest/{id}/end", self.desk_guest_end)
         r.add_get("/desk/api/settings", self.desk_settings_get)
         r.add_post("/desk/api/settings", self.desk_settings_set)
         r.add_post("/desk/api/storage/{what}/clear", self.desk_storage_clear)
@@ -1792,11 +1676,6 @@ def reveal(target: Path) -> None:
             subprocess.Popen(["xdg-open", str(target)])
     except Exception:
         pass
-
-
-def secrets_equal(a: str, b: str) -> bool:
-    import hmac
-    return hmac.compare_digest(a.encode(), b.encode())
 
 
 def quote(s: str) -> str:

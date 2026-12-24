@@ -2,7 +2,7 @@
 
 While the laptop view is open, the laptop announces its name on the local network. A phone taps
 it, both sides show the same four digits, and someone presses Accept here. Only then does the
-phone get the pairing key, sealed so nobody else on the network can read it. Nothing is announced
+phone get a key of its own, sealed so nobody else on the network can read it. Nothing is announced
 while the view is closed. Same key exchange as phone to phone (docs/PROTOCOL.md, "Nearby").
 """
 
@@ -173,7 +173,7 @@ class Nearby:
         r = {"state": p["state"]}
         if p["state"] == "yes":
             key = _hash("tonefer-way", p["key"], self.id.encode())[:32]
-            yes = json.dumps({"name": self.server.host_name(), "pair": self.server.vault.key_b64}).encode()
+            yes = json.dumps({"name": self.server.host_name(), "pair": p["grant"]}).encode()
             r["box"] = _b64(bytes(nacl.secret.SecretBox(key).encrypt(yes)))
         return web.json_response(r)
 
@@ -189,6 +189,11 @@ class Nearby:
         p = self.pending.get(str(o.get("id")))
         if p is None or not p["key"]:
             raise web.HTTPNotFound(text="They stopped asking")
+        if o.get("yes") is True and not p.get("grant"):
+            # A key of its own: this phone gets an empty chat, not anyone's history.
+            phone = self.server.book.admit(p["id"], p["name"])
+            p["grant"] = phone.key_b64
+            await self.server.welcome(phone)
         p["state"] = "yes" if o.get("yes") is True else "no"
         if p["state"] == "no":
             self.muted[p["id"]] = time.time() + 60
