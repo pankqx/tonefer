@@ -79,7 +79,7 @@ Priority: optional
 Architecture: all
 Installed-Size: ${SIZE}
 Depends: python3 (>= 3.10), python3-aiohttp, python3-nacl, python3-qrcode, python3-psutil, python3-pil, python3-gi, gir1.2-gtk-3.0, gir1.2-webkit2-4.1 | gir1.2-webkit2-4.0
-Recommends: network-manager, zenity, ffmpeg, adb, gstreamer1.0-libav, gstreamer1.0-plugins-good
+Recommends: network-manager, zenity, ffmpeg, poppler-utils, adb, gstreamer1.0-libav, gstreamer1.0-plugins-good
 Maintainer: K S Pankaj <pankqx@gmail.com>
 Homepage: https://github.com/pankqx/tonefer
 Description: Private, offline transfer between your phone and your laptop

@@ -89,6 +89,8 @@ def drives() -> list[Path]:
                 continue
             at = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m[1], 8)), f[1])     # \040 is a space
             top = at.strip("/").split("/")[0]
+            if Path(at) in Path.home().parents:
+                continue        # /home on its own partition: your home folder is looked at anyway
             if top and not at.startswith("/run/timeshift") and (top not in SYSTEM_LINUX or at.startswith("/run/media/")):
                 found.append(Path(at))
     out = []
@@ -384,10 +386,10 @@ class Gallery:
                     continue
                 if not project and d not in personal and names & PROJECT_MARKS:
                     project = True
-                system = set()
+                system: set[str] = set()
                 if top:
-                    system = SYSTEM_WINDOWS if "Windows" in names or "WINDOWS" in names else set()
-                    system = system | (SYSTEM_LINUX if {"etc", "usr"} <= names else set())
+                    system = {"timeshift"} | (SYSTEM_WINDOWS if names & {"Windows", "WINDOWS"} else set())
+                    system |= (SYSTEM_LINUX if {"etc", "usr"} <= names else set())
                 for e in inside:
                     name = e.name
                     if name.startswith((".", "~$")):

@@ -594,16 +594,19 @@
     toast(act === "clear" ? "Chat deleted" : `${p.name} is removed`);
   });
   // A phone has just connected for the first time.
-  function joined(m) {
+  async function joined(m) {
     phoneNames[m.id] = m.name;
     wantPair = false; layout(); loadPair(true);
-    toast(`${m.name} connected, with an empty chat`);
     ping();
+    await new Promise((r) => setTimeout(r, 900));      // it says its name a moment after connecting
+    const name = nameOf(m.id);
+    toast(`${name} connected, with an empty chat`);
     if (!m.earlier) return;
     const el = document.createElement("div");
     el.className = "ask";
     el.innerHTML = `<span></span><button class="btn" data-a="yes">Give it back</button><button class="btn ghost" data-a="no">No</button>`;
-    el.querySelector("span").textContent = `${m.name} was connected before. If it's your own phone, give it its earlier chat?`;
+    el.querySelector("span").textContent = `${name} was connected before. Is it your own phone? Then give it its earlier chat.`;
+    el.querySelector("span").style.whiteSpace = "normal";
     el.querySelector('[data-a="no"]').onclick = () => el.remove();
     el.querySelector('[data-a="yes"]').onclick = async () => {
       await loadPeople();
